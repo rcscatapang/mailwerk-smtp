@@ -2,13 +2,30 @@
 
 A macOS menubar app that catches email from local development. Your app sends to a local SMTP server, and Mailwerk shows the message instead of delivering it.
 
-> **Status:** scaffold. The menubar app runs, but the SMTP server and the inbox are not built yet.
+> **Status:** early development. Mailwerk catches mail and lists it, but you cannot open a message yet.
+
+## What works now
+
+- An SMTP server on `127.0.0.1:2525`. It accepts any username and password.
+- One mailbox per project. The SMTP username names it, ignoring case, and the first message creates it. Mail sent without a username goes to "Unsorted".
+- A list of caught messages that updates as mail arrives. Messages are kept after a restart.
+
+To send mail from a Laravel project, set these lines in its `.env`:
+
+```sh
+MAIL_MAILER=smtp
+MAIL_HOST=127.0.0.1
+MAIL_PORT=2525
+MAIL_USERNAME=my-project
+MAIL_PASSWORD=null
+```
+
+If port 2525 is already in use, free it before you open Mailwerk.
 
 ## Planned for the first release
 
-- An SMTP server on `127.0.0.1` with a configurable port. It accepts any username and password.
-- An inbox with HTML, text, header, and raw source views, plus attachments.
-- One mailbox per project, chosen by the SMTP username.
+- HTML, text, header, and raw source views, plus attachments.
+- A configurable port.
 - A native notification when a message arrives.
 
 ## Design rules
@@ -22,7 +39,7 @@ A macOS menubar app that catches email from local development. Your app sends to
 | Layer | Choice |
 |---|---|
 | Shell | Tauri 2 |
-| Core | Rust |
+| Core | Rust, Tokio, SQLite |
 | UI | React 19, TypeScript, Vite |
 | Styling | Tailwind CSS v4, shadcn/ui |
 | Data fetching | TanStack Query over Tauri commands |
@@ -41,7 +58,7 @@ Run these checks before committing:
 
 ```sh
 npm run build
-cargo check --manifest-path src-tauri/Cargo.toml
+cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
 ## License

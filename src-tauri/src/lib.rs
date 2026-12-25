@@ -10,12 +10,41 @@
 //     last window being destroyed) is vetoed so the process never dies silently;
 //     an explicit `app.exit(..)` from the tray passes through.
 
+pub mod app_core;
+
+use std::sync::Arc;
+
 use tauri::{
     menu::{Menu, MenuItem},
     tray::TrayIconBuilder,
-    Manager,
+    Emitter, Manager, State,
 };
 use tauri_plugin_autostart::ManagerExt;
+
+use app_core::{Core, EventSink, MessageSummary, ServerState, DEFAULT_PORT};
+
+const MESSAGE_STORED_EVENT: &str = "message-stored";
+
+/// Forwards core events to the window.
+struct WindowEvents(tauri::AppHandle);
+
+impl EventSink for WindowEvents {
+    fn message_stored(&self, message: &MessageSummary) {
+        if let Err(error) = self.0.emit(MESSAGE_STORED_EVENT, message) {
+            eprintln!("could not tell the window about a new message: {error}");
+        }
+    }
+}
+
+#[tauri::command]
+fn list_messages(core: State<Core>) -> Result<Vec<MessageSummary>, String> {
+    core.list_messages().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn get_server_state(core: State<Core>) -> ServerState {
+    core.server_state()
+}
 
 /// App settings exposed to the frontend. The OS login item is the only copy of
 /// `autostart_enabled`.
@@ -48,8 +77,20 @@ fn update_settings(app: tauri::AppHandle, settings: Settings) -> Result<Settings
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_autostart::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![get_settings, update_settings])
+        .invoke_handler(tauri::generate_handler![
+            get_settings,
+            update_settings,
+            list_messages,
+            get_server_state
+        ])
         .setup(|app| {
+            let core = tauri::async_runtime::block_on(Core::start(
+                &app.path().app_data_dir()?,
+                DEFAULT_PORT,
+                Arc::new(WindowEvents(app.handle().clone())),
+            ))?;
+            app.manage(core);
+
             let open = MenuItem::with_id(app, "open", "Open", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open, &quit])?;

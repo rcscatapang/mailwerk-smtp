@@ -25,3 +25,13 @@ tauri = { version = "2.13", features = ["tray-icon", "image-png"] }
 tauri-plugin-autostart = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+tokio = { version = "1", features = ["rt", "macros", "time", "net", "io-util"] }
+smtp-proto = "0.2.5"
+mail-parser = "1.1"
+rusqlite = { version = "0.44", features = ["bundled"] }
+base64 = "0.22"
+chrono = "0.4"
+thiserror = "2"
+
+[dev-dependencies]
+tempfile = "3"
