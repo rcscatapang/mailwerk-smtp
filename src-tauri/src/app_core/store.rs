@@ -54,11 +54,16 @@ const MIGRATIONS: &[&str] = &[
       value NOT NULL
     );
     ",
+    "
+    ALTER TABLE messages ADD COLUMN is_read INTEGER NOT NULL DEFAULT 0;
+    CREATE INDEX idx_messages_unread ON messages (mailbox_id) WHERE is_read = 0;
+    ",
 ];
 
 const SELECT_SUMMARY: &str = "
     SELECT messages.id, mailboxes.id, mailboxes.name, messages.sender,
-           messages.envelope_to, messages.subject, messages.received_at
+           messages.envelope_to, messages.subject, messages.received_at,
+           messages.is_read
     FROM messages
     JOIN mailboxes ON mailboxes.id = messages.mailbox_id";
 
@@ -82,6 +87,7 @@ pub struct Settings {
 pub struct Mailbox {
     pub id: i64,
     pub name: String,
+    pub unread: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -97,6 +103,7 @@ pub struct MessageSummary {
     pub subject: Option<String>,
     /// ISO 8601, in UTC.
     pub received_at: String,
+    pub is_read: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -170,17 +177,25 @@ impl Store {
             recipients: message.envelope_to.clone(),
             subject,
             received_at,
+            is_read: false,
         })
     }
 
     pub fn list_mailboxes(&self) -> Result<Vec<Mailbox>, CoreError> {
         let conn = self.conn();
-        let mut statement = conn.prepare("SELECT id, name FROM mailboxes ORDER BY name_key")?;
+        let mut statement = conn.prepare(
+            "SELECT id, name,
+                    (SELECT COUNT(*) FROM messages
+                     WHERE mailbox_id = mailboxes.id AND is_read = 0)
+             FROM mailboxes
+             ORDER BY name_key",
+        )?;
         let mailboxes = statement
             .query_map([], |row| {
                 Ok(Mailbox {
                     id: row.get(0)?,
                     name: row.get(1)?,
+                    unread: row.get(2)?,
                 })
             })?
             .collect::<Result<_, _>>()?;
@@ -198,6 +213,25 @@ impl Store {
             .query_map([mailbox_id], summary_from_row)?
             .collect::<Result<_, _>>()?;
         Ok(messages)
+    }
+
+    /// Returns whether the message was unread.
+    pub fn mark_read(&self, id: i64) -> Result<bool, CoreError> {
+        let changed = self.conn().execute(
+            "UPDATE messages SET is_read = 1 WHERE id = ?1 AND is_read = 0",
+            [id],
+        )?;
+        Ok(changed > 0)
+    }
+
+    /// Returns whether any message was unread.
+    pub fn mark_all_read(&self, mailbox_id: Option<i64>) -> Result<bool, CoreError> {
+        let changed = self.conn().execute(
+            "UPDATE messages SET is_read = 1
+             WHERE is_read = 0 AND (?1 IS NULL OR mailbox_id = ?1)",
+            [mailbox_id],
+        )?;
+        Ok(changed > 0)
     }
 
     pub fn open_message(&self, id: i64) -> Result<Option<Message>, CoreError> {
@@ -356,5 +390,6 @@ fn summary_from_row(row: &Row) -> rusqlite::Result<MessageSummary> {
             .collect(),
         subject: row.get(5)?,
         received_at: row.get(6)?,
+        is_read: row.get(7)?,
     })
 }

@@ -1,7 +1,10 @@
 //! Every test sends real SMTP over TCP and reads the result through [`Core`].
 
 use std::{
-    sync::{Arc, Mutex},
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc, Mutex,
+    },
     time::Duration,
 };
 
@@ -23,6 +26,7 @@ const REPLY_TIMEOUT: Duration = Duration::from_secs(5);
 #[derive(Default)]
 struct Recorder {
     messages: Mutex<Vec<MessageSummary>>,
+    changes: AtomicUsize,
     server_states: Mutex<Vec<ServerState>>,
     settings: Mutex<Vec<Settings>>,
 }
@@ -30,6 +34,10 @@ struct Recorder {
 impl EventSink for Recorder {
     fn message_stored(&self, message: &MessageSummary) {
         self.messages.lock().unwrap().push(message.clone());
+    }
+
+    fn messages_changed(&self) {
+        self.changes.fetch_add(1, Ordering::Relaxed);
     }
 
     fn server_state_changed(&self, state: &ServerState) {
@@ -81,6 +89,30 @@ impl Harness {
     fn newest_raw(&self) -> Vec<u8> {
         let id = self.core.list_messages(None).unwrap()[0].id;
         self.core.raw_source(id).unwrap().unwrap()
+    }
+
+    /// Sends one message to each of `mailboxes`, in order.
+    async fn fill(&self, mailboxes: &[&str]) {
+        for mailbox in mailboxes {
+            let mut client = Client::connect(self.port).await;
+            client.login(mailbox, "secret").await;
+            client.send(&["a@example.test"], HELLO).await;
+        }
+    }
+
+    fn unread(&self) -> Vec<(String, u32)> {
+        let mailboxes = self.core.list_mailboxes().unwrap();
+        let counts = mailboxes.into_iter().map(|m| (m.name, m.unread));
+        counts.collect()
+    }
+
+    fn mailbox_id(&self, name: &str) -> i64 {
+        let mailboxes = self.core.list_mailboxes().unwrap();
+        mailboxes.iter().find(|m| m.name == name).unwrap().id
+    }
+
+    fn changes(&self) -> usize {
+        self.recorder.changes.load(Ordering::Relaxed)
     }
 
     fn preview(&self) -> Resource {
@@ -669,4 +701,42 @@ async fn preview_policy_follows_the_remote_content_setting() {
     );
     let harness = harness.restart().await;
     assert_eq!(harness.core.settings().unwrap(), settings);
+}
+
+#[tokio::test]
+async fn counts_unread_messages_per_mailbox() {
+    let harness = Harness::start().await;
+    harness.fill(&["shop", "shop", "blog"]).await;
+    let counts = |blog, shop| vec![("blog".to_owned(), blog), ("shop".to_owned(), shop)];
+    assert_eq!(harness.unread(), counts(1, 2));
+
+    let messages = harness.core.list_messages(None).unwrap();
+    assert!(messages.iter().all(|message| !message.is_read));
+    let first_in_shop = messages[2].id;
+    harness.core.mark_read(first_in_shop).unwrap();
+    assert_eq!(harness.unread(), counts(1, 1));
+    assert_eq!(harness.changes(), 1);
+
+    harness.core.mark_read(first_in_shop).unwrap();
+    assert_eq!(harness.changes(), 1, "nothing changed the second time");
+
+    let harness = harness.restart().await;
+    assert_eq!(harness.unread(), counts(1, 1));
+    let messages = harness.core.list_messages(None).unwrap();
+    let read: Vec<_> = messages.iter().map(|message| message.is_read).collect();
+    assert_eq!(read, [false, false, true]);
+}
+
+#[tokio::test]
+async fn marks_one_mailbox_or_all_mail_as_read() {
+    let harness = Harness::start().await;
+    harness.fill(&["shop", "shop", "blog"]).await;
+    let shop = harness.mailbox_id("shop");
+
+    harness.core.mark_all_read(Some(shop)).unwrap();
+    assert_eq!(harness.unread(), [("blog".into(), 1), ("shop".into(), 0)]);
+
+    harness.core.mark_all_read(None).unwrap();
+    assert_eq!(harness.unread(), [("blog".into(), 0), ("shop".into(), 0)]);
+    assert_eq!(harness.changes(), 2);
 }

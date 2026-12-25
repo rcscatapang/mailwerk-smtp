@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Settings } from "lucide-react";
+import { CheckCheck, Settings } from "lucide-react";
 import { MailboxList } from "@/components/mailbox-list";
 import { MessageList } from "@/components/message-list";
 import { MessagePane } from "@/components/message-pane";
@@ -12,11 +12,16 @@ import { useTauriEvent } from "@/hooks/use-tauri-event";
 import {
   listMailboxes,
   listMessages,
+  markAllRead,
+  markRead,
+  onMessagesChanged,
   onMessageStored,
   openSettings,
 } from "@/lib/tauri";
 
 const MAILBOXES = { min: 140, max: 320 };
+/** Messages passed while an arrow key is held down stay unread. */
+const READ_AFTER_MS = 200;
 const MESSAGES = { min: 220, max: 520 };
 
 const isNumber = (value: unknown) => typeof value === "number";
@@ -63,16 +68,18 @@ export function MailWindow() {
     enabled: mailboxes.isSuccess,
   });
 
-  useTauriEvent(
-    useCallback(
-      () =>
-        onMessageStored(() => {
-          void queryClient.invalidateQueries({ queryKey: ["mailboxes"] });
-          void queryClient.invalidateQueries({ queryKey: ["messages"] });
-        }),
-      [queryClient],
-    ),
-  );
+  const refresh = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: ["mailboxes"] });
+    void queryClient.invalidateQueries({ queryKey: ["messages"] });
+  }, [queryClient]);
+  useTauriEvent(useCallback(() => onMessageStored(refresh), [refresh]));
+  useTauriEvent(useCallback(() => onMessagesChanged(refresh), [refresh]));
+
+  useEffect(() => {
+    if (selectedId === null) return;
+    const timer = setTimeout(() => void markRead(selectedId), READ_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [selectedId]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -98,6 +105,8 @@ export function MailWindow() {
   }
 
   const error = mailboxes.error ?? messages.error;
+  const mailbox = mailboxes.data?.find(({ id }) => id === mailboxId);
+  const hasUnread = messages.data?.some((message) => !message.isRead);
 
   return (
     <div className="flex h-screen flex-col overflow-hidden select-none">
@@ -136,6 +145,22 @@ export function MailWindow() {
           style={{ width: messagesWidth }}
           className="flex max-w-[40%] shrink-0 flex-col"
         >
+          <header className="flex h-10 shrink-0 items-center justify-between gap-2 border-b pr-1.5 pl-3">
+            <h2 className="truncate text-sm font-semibold">
+              {mailbox?.name ?? "All mail"}
+            </h2>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-7"
+              aria-label="Mark all as read"
+              title="Mark all as read"
+              disabled={!hasUnread}
+              onClick={() => void markAllRead(mailboxId)}
+            >
+              <CheckCheck aria-hidden />
+            </Button>
+          </header>
           {error && (
             <p role="alert" className="p-4 text-sm text-destructive">
               {String(error)}

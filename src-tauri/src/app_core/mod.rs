@@ -56,6 +56,8 @@ pub enum CoreError {
 /// implementations must return quickly.
 pub trait EventSink: Send + Sync + 'static {
     fn message_stored(&self, message: &MessageSummary);
+    /// Messages were changed or removed.
+    fn messages_changed(&self);
     fn server_state_changed(&self, state: &ServerState);
     fn settings_changed(&self, settings: &Settings);
 }
@@ -183,6 +185,25 @@ impl Core {
     /// One message, or `None` if it is gone.
     pub fn open_message(&self, id: i64) -> Result<Option<Message>, CoreError> {
         self.store.open_message(id)
+    }
+
+    pub fn mark_read(&self, id: i64) -> Result<(), CoreError> {
+        let changed = self.store.mark_read(id)?;
+        self.report_change(changed);
+        Ok(())
+    }
+
+    /// Marks one mailbox as read, or all of them.
+    pub fn mark_all_read(&self, mailbox_id: Option<i64>) -> Result<(), CoreError> {
+        let changed = self.store.mark_all_read(mailbox_id)?;
+        self.report_change(changed);
+        Ok(())
+    }
+
+    fn report_change(&self, changed: bool) {
+        if changed {
+            self.sink.messages_changed();
+        }
     }
 
     /// The bytes the app sent, or `None` if the message is gone.

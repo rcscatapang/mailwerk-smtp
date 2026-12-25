@@ -14,7 +14,11 @@ export function MailboxList({
   selectedId,
   onSelect,
 }: MailboxListProps) {
-  const rows = [{ id: null, name: "All mail" }, ...mailboxes];
+  const allUnread = mailboxes.reduce((sum, { unread }) => sum + unread, 0);
+  const rows = [
+    { id: null, name: "All mail", unread: allUnread },
+    ...mailboxes,
+  ];
 
   return (
     <nav aria-label="Mailboxes" className="min-h-0 flex-1 overflow-y-auto p-2">
@@ -40,6 +44,12 @@ export function MailboxList({
                 <span className="truncate" title={row.name}>
                   {row.name}
                 </span>
+                {row.unread > 0 && (
+                  <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+                    {row.unread.toLocaleString()}
+                    <span className="sr-only"> unread</span>
+                  </span>
+                )}
               </button>
             </li>
           );

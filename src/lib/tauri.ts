@@ -42,6 +42,7 @@ export function openSettings(): Promise<void> {
 export interface Mailbox {
   id: number;
   name: string;
+  unread: number;
 }
 
 export interface MessageSummary {
@@ -51,6 +52,7 @@ export interface MessageSummary {
   sender: string;
   recipients: string[];
   subject: string | null;
+  isRead: boolean;
   receivedAt: string;
 }
 
@@ -74,6 +76,20 @@ export type ServerState =
   | { status: "listening"; port: number }
   | { status: "portTaken"; port: number; app: string | null }
   | { status: "failed"; port: number; reason: string };
+
+export function markRead(id: number): Promise<void> {
+  return invoke("mark_read", { id });
+}
+
+/** `null` marks every mailbox as read. */
+export function markAllRead(mailboxId: number | null): Promise<void> {
+  return invoke("mark_all_read", { mailboxId });
+}
+
+/** Messages were changed or removed. New mail has its own event. */
+export function onMessagesChanged(handler: () => void): Promise<UnlistenFn> {
+  return listen("messages-changed", handler);
+}
 
 export async function getRawSource(id: number): Promise<string> {
   const bytes = await invoke<ArrayBuffer>("get_raw_source", { id });

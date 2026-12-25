@@ -132,7 +132,17 @@ function MessageRow({
       )}
     >
       <div className="flex items-baseline justify-between gap-2">
-        <span className="truncate text-sm font-medium text-foreground">
+        {!message.isRead && (
+          <span className="size-2 shrink-0 self-center rounded-full bg-blue-500">
+            <span className="sr-only">Unread</span>
+          </span>
+        )}
+        <span
+          className={cn(
+            "mr-auto truncate text-sm text-foreground",
+            !message.isRead && "font-semibold",
+          )}
+        >
           {subjectText(message.subject)}
         </span>
         <time dateTime={message.receivedAt} className="shrink-0">

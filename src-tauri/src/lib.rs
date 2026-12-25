@@ -30,6 +30,7 @@ use app_core::{
 };
 
 const MESSAGE_STORED_EVENT: &str = "message-stored";
+const MESSAGES_CHANGED_EVENT: &str = "messages-changed";
 const SERVER_STATE_EVENT: &str = "server-state-changed";
 const SETTINGS_EVENT: &str = "settings-changed";
 
@@ -49,6 +50,10 @@ impl WindowEvents {
 impl EventSink for WindowEvents {
     fn message_stored(&self, message: &MessageSummary) {
         self.emit(MESSAGE_STORED_EVENT, message);
+    }
+
+    fn messages_changed(&self) {
+        self.emit(MESSAGES_CHANGED_EVENT, &());
     }
 
     fn server_state_changed(&self, state: &ServerState) {
@@ -82,6 +87,16 @@ fn open_message(core: State<Core>, id: i64) -> Result<Option<Message>, String> {
 #[tauri::command]
 fn get_server_state(core: State<Core>) -> ServerState {
     core.server_state()
+}
+
+#[tauri::command]
+fn mark_read(core: State<Core>, id: i64) -> Result<(), String> {
+    core.mark_read(id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn mark_all_read(core: State<Core>, mailbox_id: Option<i64>) -> Result<(), String> {
+    core.mark_all_read(mailbox_id).map_err(|e| e.to_string())
 }
 
 /// Sends plain bytes, because a large message is slow to send as JSON.
@@ -158,6 +173,8 @@ pub fn run() {
             list_messages,
             open_message,
             get_raw_source,
+            mark_read,
+            mark_all_read,
             get_server_state,
             change_port
         ])
