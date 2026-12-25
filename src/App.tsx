@@ -25,7 +25,7 @@ export default function App() {
   return (
     <AppLayout>
       <div className="space-y-4">
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex items-start justify-between gap-4">
           <ServerStatus />
           <Button
             className="shrink-0"

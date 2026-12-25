@@ -18,11 +18,18 @@ use super::{smtp::MAX_MESSAGE_SIZE, Core, EventSink, Message, MessageSummary, Se
 const REPLY_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[derive(Default)]
-struct Recorder(Mutex<Vec<MessageSummary>>);
+struct Recorder {
+    messages: Mutex<Vec<MessageSummary>>,
+    server_states: Mutex<Vec<ServerState>>,
+}
 
 impl EventSink for Recorder {
     fn message_stored(&self, message: &MessageSummary) {
-        self.0.lock().unwrap().push(message.clone());
+        self.messages.lock().unwrap().push(message.clone());
+    }
+
+    fn server_state_changed(&self, state: &ServerState) {
+        self.server_states.lock().unwrap().push(state.clone());
     }
 }
 
@@ -135,6 +142,33 @@ fn free_port() -> u16 {
     listener.local_addr().unwrap().port()
 }
 
+/// Holds a port on all interfaces, not only on loopback.
+fn hold_port() -> (std::net::TcpListener, u16) {
+    let listener = std::net::TcpListener::bind("[::]:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    (listener, port)
+}
+
+/// A dropped core closes its port on the runtime's next turn.
+async fn wait_until_closed(port: u16) {
+    timeout(REPLY_TIMEOUT, async {
+        while TcpStream::connect(("127.0.0.1", port)).await.is_ok() {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the port is still open");
+}
+
+/// The test process holds the port, so the core must name it.
+fn assert_taken(state: &ServerState, expected_port: u16) {
+    let ServerState::PortTaken { port, app } = state else {
+        panic!("expected a taken port, got {state:?}");
+    };
+    assert_eq!(*port, expected_port);
+    assert!(app.as_deref().unwrap().starts_with("mailwerk_lib"));
+}
+
 const HELLO: &str = "Subject: Hello\r\n\r\nHi\r\n";
 
 #[tokio::test]
@@ -244,7 +278,7 @@ async fn reports_each_stored_message() {
     client.send(&["a@example.test"], HELLO).await;
     client.send(&["b@example.test"], HELLO).await;
 
-    let mut reported = harness.recorder.0.lock().unwrap().clone();
+    let mut reported = harness.recorder.messages.lock().unwrap().clone();
     reported.reverse();
     assert_eq!(reported.len(), 2);
     assert_eq!(reported, harness.core.list_messages().unwrap());
@@ -265,15 +299,14 @@ async fn messages_survive_a_restart() {
 
 #[tokio::test]
 async fn refuses_a_port_held_on_all_interfaces() {
-    let other_app = std::net::TcpListener::bind("[::]:0").unwrap();
-    let port = other_app.local_addr().unwrap().port();
+    let (_other_app, port) = hold_port();
     let data_dir = tempfile::tempdir().unwrap();
 
     let core = Core::start(data_dir.path(), port, Arc::new(Recorder::default()))
         .await
         .unwrap();
 
-    assert_eq!(core.server_state(), ServerState::PortTaken { port });
+    assert_taken(&core.server_state(), port);
 }
 
 #[tokio::test]
@@ -321,7 +354,7 @@ async fn reports_a_storage_failure_to_the_sender() {
     client.start_data(&["a@example.test"]).await;
     client.expect(&format!("{HELLO}."), "451").await;
 
-    assert_eq!(harness.recorder.0.lock().unwrap().len(), 0);
+    assert_eq!(harness.recorder.messages.lock().unwrap().len(), 0);
     assert_eq!(harness.core.list_messages().unwrap(), []);
 }
 
@@ -386,4 +419,63 @@ async fn reset_clears_the_current_message_and_keeps_the_login() {
     let message = harness.newest();
     assert_eq!(message.envelope_to, ["new@example.test"]);
     assert_eq!(message.summary.mailbox, "CLOVERLY");
+}
+
+#[tokio::test]
+async fn moves_to_another_port_and_remembers_it() {
+    let harness = Harness::start().await;
+    let new_port = free_port();
+    let listening = ServerState::Listening { port: new_port };
+
+    let state = harness.core.change_port(new_port).await.unwrap();
+
+    assert_eq!(state, listening);
+    assert_eq!(
+        *harness.recorder.server_states.lock().unwrap(),
+        std::slice::from_ref(&listening)
+    );
+    assert!(TcpStream::connect(("127.0.0.1", harness.port))
+        .await
+        .is_err());
+    let mut client = Client::connect(new_port).await;
+    client.send(&["a@example.test"], HELLO).await;
+    assert_eq!(harness.core.list_messages().unwrap().len(), 1);
+
+    let Harness { core, data_dir, .. } = harness;
+    drop((client, core));
+    wait_until_closed(new_port).await;
+    let core = Core::start(data_dir.path(), free_port(), Arc::new(Recorder::default()))
+        .await
+        .unwrap();
+    assert_eq!(core.server_state(), listening);
+}
+
+#[tokio::test]
+async fn keeps_the_old_port_when_the_new_one_is_unusable() {
+    let harness = Harness::start().await;
+    let (_other_app, taken) = hold_port();
+
+    assert_taken(&harness.core.change_port(taken).await.unwrap(), taken);
+    assert!(harness.core.change_port(80).await.is_err());
+
+    let port = harness.port;
+    assert_eq!(harness.core.server_state(), ServerState::Listening { port });
+    let mut client = Client::connect(port).await;
+    client.send(&["a@example.test"], HELLO).await;
+}
+
+#[tokio::test]
+async fn retries_a_port_after_the_other_app_quits() {
+    let (other_app, port) = hold_port();
+    let data_dir = tempfile::tempdir().unwrap();
+    let core = Core::start(data_dir.path(), port, Arc::new(Recorder::default()))
+        .await
+        .unwrap();
+    assert_taken(&core.change_port(port).await.unwrap(), port);
+
+    drop(other_app);
+    let state = core.change_port(port).await.unwrap();
+
+    assert_eq!(state, ServerState::Listening { port });
+    Client::connect(port).await;
 }

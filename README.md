@@ -20,12 +20,11 @@ MAIL_USERNAME=my-project
 MAIL_PASSWORD=null
 ```
 
-If port 2525 is already in use, free it before you open Mailwerk.
+If port 2525 is already in use, the window names the app that holds it and lets you choose another port.
 
 ## Planned for the first release
 
 - HTML, text, header, and raw source views, plus attachments.
-- A configurable port.
 - A native notification when a message arrives.
 
 ## Design rules

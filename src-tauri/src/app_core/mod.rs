@@ -1,15 +1,22 @@
-//! The mail catcher itself: the SMTP server and the stored mail.
+//! The core of Mailwerk: the SMTP server and the stored mail.
 //!
 //! Nothing in here knows about Tauri. The shell passes in an [`EventSink`] and
 //! calls the methods on [`Core`].
 
+mod port_owner;
 mod smtp;
 mod store;
 
 #[cfg(test)]
 mod tests;
 
-use std::{io, net::Ipv4Addr, path::Path, sync::Arc, time::Duration};
+use std::{
+    io, mem,
+    net::Ipv4Addr,
+    path::Path,
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    time::Duration,
+};
 
 use serde::Serialize;
 use tokio::{
@@ -23,6 +30,9 @@ pub use store::{Message, MessageSummary};
 
 pub const DEFAULT_PORT: u16 = 2525;
 
+/// Ports below this one need administrator rights.
+const LOWEST_PORT: u16 = 1024;
+
 /// Loopback only, so other machines on the network cannot connect.
 const HOST: Ipv4Addr = Ipv4Addr::LOCALHOST;
 
@@ -34,63 +44,101 @@ pub enum CoreError {
     DataFolder(#[from] io::Error),
     #[error("database error: {0}")]
     Database(#[from] rusqlite::Error),
+    #[error("the port must be from {LOWEST_PORT} to {}", u16::MAX)]
+    InvalidPort,
 }
 
 /// Receives what happens in the core. Called from the SMTP server's tasks, so
 /// implementations must return quickly.
 pub trait EventSink: Send + Sync + 'static {
     fn message_stored(&self, message: &MessageSummary);
+    fn server_state_changed(&self, state: &ServerState);
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "status", rename_all = "camelCase")]
 pub enum ServerState {
-    Listening { port: u16 },
-    PortTaken { port: u16 },
-    Failed { port: u16, reason: String },
+    Listening {
+        port: u16,
+    },
+    /// `app` is `None` when macOS does not say which app holds the port.
+    PortTaken {
+        port: u16,
+        app: Option<String>,
+    },
+    Failed {
+        port: u16,
+        reason: String,
+    },
 }
 
 /// Dropping the core stops the server from accepting connections.
 pub struct Core {
     store: Arc<Store>,
-    server_state: ServerState,
-    server: Option<JoinHandle<()>>,
+    sink: Arc<dyn EventSink>,
+    server: Mutex<Server>,
+    /// Held while the port changes, so that two changes cannot overlap.
+    port_change: tokio::sync::Mutex<()>,
+}
+
+struct Server {
+    state: ServerState,
+    /// Accepts connections. `None` unless the state is `Listening`.
+    task: Option<JoinHandle<()>>,
 }
 
 impl Core {
-    /// Opens the stored mail and starts the server. A port problem is not an
-    /// error, because stored mail stays readable: see [`Core::server_state`].
+    /// Opens the stored mail and starts the server on the saved port, or on
+    /// `default_port` when none was saved. A port problem is not an error,
+    /// because stored mail stays readable: see [`Core::server_state`].
     pub async fn start(
         data_dir: &Path,
-        port: u16,
+        default_port: u16,
         sink: Arc<dyn EventSink>,
     ) -> Result<Self, CoreError> {
         std::fs::create_dir_all(data_dir)?;
         let store = Arc::new(Store::open(&data_dir.join("mail.db"))?);
-
-        let (server_state, server) = match listen(port).await {
-            Ok(listener) => {
-                let server = tokio::spawn(smtp::serve(listener, store.clone(), sink));
-                (ServerState::Listening { port }, Some(server))
-            }
-            Err(error) if error.kind() == io::ErrorKind::AddrInUse => {
-                (ServerState::PortTaken { port }, None)
-            }
-            Err(error) => {
-                let reason = error.to_string();
-                (ServerState::Failed { port, reason }, None)
-            }
-        };
+        let port = store.port()?.unwrap_or(default_port);
+        let server = Server::start(port, &store, &sink).await;
 
         Ok(Self {
             store,
-            server_state,
-            server,
+            sink,
+            server: Mutex::new(server),
+            port_change: tokio::sync::Mutex::default(),
         })
     }
 
     pub fn server_state(&self) -> ServerState {
-        self.server_state.clone()
+        self.server().state.clone()
+    }
+
+    /// Moves the server to `port` and saves it. Passing the current port tries
+    /// it again. Returns the state of `port`: if that is not `Listening`,
+    /// nothing changed and a server that was running still is.
+    pub async fn change_port(&self, port: u16) -> Result<ServerState, CoreError> {
+        if port < LOWEST_PORT {
+            return Err(CoreError::InvalidPort);
+        }
+        let _changing = self.port_change.lock().await;
+        let listening = ServerState::Listening { port };
+        if self.server_state() == listening {
+            return Ok(listening);
+        }
+
+        let server = Server::start(port, &self.store, &self.sink).await;
+        if server.state != listening {
+            return Ok(server.state.clone());
+        }
+        self.store.save_port(port)?;
+        let old = mem::replace(&mut *self.server(), server);
+        old.stop().await;
+        self.sink.server_state_changed(&listening);
+        Ok(listening)
+    }
+
+    fn server(&self) -> MutexGuard<'_, Server> {
+        self.server.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Every stored message, newest first.
@@ -104,10 +152,48 @@ impl Core {
     }
 }
 
-impl Drop for Core {
+impl Server {
+    async fn start(port: u16, store: &Arc<Store>, sink: &Arc<dyn EventSink>) -> Self {
+        match listen(port).await {
+            Ok(listener) => Self {
+                state: ServerState::Listening { port },
+                task: Some(tokio::spawn(smtp::serve(
+                    listener,
+                    store.clone(),
+                    sink.clone(),
+                ))),
+            },
+            Err(error) if error.kind() == io::ErrorKind::AddrInUse => {
+                let app = port_owner::find(port).await;
+                Self {
+                    state: ServerState::PortTaken { port, app },
+                    task: None,
+                }
+            }
+            Err(error) => {
+                let reason = error.to_string();
+                Self {
+                    state: ServerState::Failed { port, reason },
+                    task: None,
+                }
+            }
+        }
+    }
+
+    /// Returns once the port is closed. Messages already being received are
+    /// still finished and stored.
+    async fn stop(mut self) {
+        if let Some(task) = self.task.take() {
+            task.abort();
+            let _ = task.await;
+        }
+    }
+}
+
+impl Drop for Server {
     fn drop(&mut self) {
-        if let Some(server) = &self.server {
-            server.abort();
+        if let Some(task) = &self.task {
+            task.abort();
         }
     }
 }

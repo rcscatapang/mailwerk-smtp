@@ -7,7 +7,11 @@ use std::{
 
 use chrono::{SecondsFormat, Utc};
 use mail_parser::MessageParser;
-use rusqlite::{params, Connection, OptionalExtension, Row};
+use rusqlite::{
+    params,
+    types::{FromSql, ToSql},
+    Connection, OptionalExtension, Row,
+};
 use serde::Serialize;
 
 use super::CoreError;
@@ -40,6 +44,12 @@ const MIGRATIONS: &[&str] = &[
     CREATE TABLE message_sources (
       message_id INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
       raw BLOB NOT NULL
+    );
+    ",
+    "
+    CREATE TABLE settings (
+      key TEXT PRIMARY KEY,
+      value NOT NULL
     );
     ",
 ];
@@ -176,6 +186,24 @@ impl Store {
         Ok(Some(message))
     }
 
+    pub fn port(&self) -> Result<Option<u16>, CoreError> {
+        self.setting("port")
+    }
+
+    pub fn save_port(&self, port: u16) -> Result<(), CoreError> {
+        save_setting(&self.conn(), "port", port)
+    }
+
+    fn setting<T: FromSql>(&self, key: &str) -> Result<Option<T>, CoreError> {
+        let value = self
+            .conn()
+            .query_row("SELECT value FROM settings WHERE key = ?1", [key], |row| {
+                row.get(0)
+            })
+            .optional()?;
+        Ok(value)
+    }
+
     /// Every write is one transaction, which rolls back if its thread panics,
     /// so the connection stays usable after a poisoned lock.
     fn conn(&self) -> MutexGuard<'_, Connection> {
@@ -230,6 +258,15 @@ fn migrate(conn: &mut Connection) -> Result<(), CoreError> {
         )?;
         tx.commit()?;
     }
+    Ok(())
+}
+
+fn save_setting(conn: &Connection, key: &str, value: impl ToSql) -> Result<(), CoreError> {
+    conn.execute(
+        "INSERT INTO settings (key, value) VALUES (?1, ?2)
+         ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+        params![key, value],
+    )?;
     Ok(())
 }
 

@@ -28,7 +28,7 @@ export interface MessageSummary {
 
 export type ServerState =
   | { status: "listening"; port: number }
-  | { status: "portTaken"; port: number }
+  | { status: "portTaken"; port: number; app: string | null }
   | { status: "failed"; port: number; reason: string };
 
 export function listMessages(): Promise<MessageSummary[]> {
@@ -37,6 +37,19 @@ export function listMessages(): Promise<MessageSummary[]> {
 
 export function getServerState(): Promise<ServerState> {
   return invoke<ServerState>("get_server_state");
+}
+
+/** Also retries a port that was taken, when given the same one. */
+export function changePort(port: number): Promise<ServerState> {
+  return invoke<ServerState>("change_port", { port });
+}
+
+export function onServerStateChanged(
+  handler: (state: ServerState) => void,
+): Promise<UnlistenFn> {
+  return listen<ServerState>("server-state-changed", (event) =>
+    handler(event.payload),
+  );
 }
 
 export function onMessageStored(handler: () => void): Promise<UnlistenFn> {

@@ -14,6 +14,7 @@ pub mod app_core;
 
 use std::sync::Arc;
 
+use serde::Serialize;
 use tauri::{
     menu::{Menu, MenuItem},
     tray::TrayIconBuilder,
@@ -24,15 +25,26 @@ use tauri_plugin_autostart::ManagerExt;
 use app_core::{Core, EventSink, MessageSummary, ServerState, DEFAULT_PORT};
 
 const MESSAGE_STORED_EVENT: &str = "message-stored";
+const SERVER_STATE_EVENT: &str = "server-state-changed";
 
 /// Forwards core events to the window.
 struct WindowEvents(tauri::AppHandle);
 
+impl WindowEvents {
+    fn emit(&self, event: &str, payload: impl Serialize + Clone) {
+        if let Err(error) = self.0.emit(event, payload) {
+            eprintln!("could not send {event} to the window: {error}");
+        }
+    }
+}
+
 impl EventSink for WindowEvents {
     fn message_stored(&self, message: &MessageSummary) {
-        if let Err(error) = self.0.emit(MESSAGE_STORED_EVENT, message) {
-            eprintln!("could not tell the window about a new message: {error}");
-        }
+        self.emit(MESSAGE_STORED_EVENT, message);
+    }
+
+    fn server_state_changed(&self, state: &ServerState) {
+        self.emit(SERVER_STATE_EVENT, state);
     }
 }
 
@@ -73,6 +85,12 @@ fn update_settings(app: tauri::AppHandle, settings: Settings) -> Result<Settings
     get_settings(app)
 }
 
+/// Also retries a port that was taken, when given the same one.
+#[tauri::command]
+async fn change_port(core: State<'_, Core>, port: u16) -> Result<ServerState, String> {
+    core.change_port(port).await.map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -81,7 +99,8 @@ pub fn run() {
             get_settings,
             update_settings,
             list_messages,
-            get_server_state
+            get_server_state,
+            change_port
         ])
         .setup(|app| {
             let core = tauri::async_runtime::block_on(Core::start(
