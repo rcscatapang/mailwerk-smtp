@@ -14,7 +14,7 @@ use rusqlite::{
 use serde::{Deserialize, Serialize};
 
 use super::{
-    mime::{Content, Header, StoredFields},
+    mime::{Attachment, Content, Header, StoredFields},
     CoreError,
 };
 
@@ -150,6 +150,7 @@ pub struct Message {
     pub text: Option<String>,
     pub html: Option<String>,
     pub headers: Vec<Header>,
+    pub attachments: Vec<Attachment>,
 }
 
 pub struct Store {
@@ -411,6 +412,7 @@ impl Store {
             text: content.text,
             html: content.html,
             headers: content.headers,
+            attachments: content.attachments,
         }))
     }
 

@@ -2,7 +2,7 @@
 
 A macOS menubar app that catches email from local development. Your app sends to a local SMTP server, and Mailwerk shows the message instead of delivering it.
 
-> **Status:** early development. You can read and preview messages. Attachments cannot be saved yet.
+> **Status:** early development. There is no release yet, so build it from source.
 
 ## What works now
 
@@ -16,6 +16,7 @@ A macOS menubar app that catches email from local development. Your app sends to
 - Each mailbox keeps its newest 500 messages. You can change the limit in Settings.
 - An HTML preview with the remote images, web fonts, and embedded images a customer would see. Links open in your browser. A setting blocks remote content.
 - Text, HTML source, header, and raw source views, each with a copy button. "Details" shows every recipient, including Bcc.
+- Attachments can be saved, and any message can be saved as an `.eml` file.
 - Messages are kept after a restart.
 - A menubar menu with the server state and the unread count. Mailwerk keeps catching mail with its window closed, and its Dock icon shows only while a window is open.
 - A Settings window for the port and for launching at login. A login launch opens no window.
@@ -34,7 +35,7 @@ If port 2525 is already in use, the window names the app that holds it and lets 
 
 ## Planned for the first release
 
-- Attachments.
+- A view that lists the links in a message and checks them.
 
 ## Design rules
 

@@ -17,8 +17,8 @@ use tokio::{
 };
 
 use super::{
-    smtp::MAX_MESSAGE_SIZE, Core, CoreError, EventSink, Message, MessageSummary, Place, Resource,
-    ServerState, Settings,
+    smtp::MAX_MESSAGE_SIZE, Attachment, Core, CoreError, EventSink, Message, MessageSummary, Place,
+    Resource, ServerState, Settings,
 };
 
 const REPLY_TIMEOUT: Duration = Duration::from_secs(5);
@@ -126,6 +126,11 @@ impl Harness {
         let messages = self.core.list_messages(None).unwrap();
         let in_mailbox = messages.iter().filter(|m| m.mailbox == mailbox);
         in_mailbox.map(|message| message.id).collect()
+    }
+
+    fn break_storage(&self) {
+        let sql = "DROP TABLE message_sources";
+        self.database().execute_batch(sql).unwrap();
     }
 
     fn changes(&self) -> usize {
@@ -421,10 +426,7 @@ async fn keeps_a_message_with_one_very_long_line() {
 async fn reports_a_storage_failure_to_the_sender() {
     let harness = Harness::start().await;
     let mut client = Client::connect(harness.port).await;
-    let database = rusqlite::Connection::open(harness.data_dir.path().join("mail.db")).unwrap();
-    database
-        .execute_batch("DROP TABLE message_sources")
-        .unwrap();
+    harness.break_storage();
 
     client.start_data(&["a@example.test"]).await;
     client.expect(&format!("{HELLO}."), "451").await;
@@ -1019,4 +1021,141 @@ async fn the_test_email_needs_a_listening_server() {
 
     assert!(matches!(result, Err(CoreError::NotListening)));
     assert_eq!(core.list_messages(None).unwrap(), []);
+}
+
+#[tokio::test]
+async fn the_test_email_reports_a_rejection() {
+    let harness = Harness::start().await;
+    harness.break_storage();
+
+    let error = harness.core.send_test_email().await.unwrap_err();
+
+    assert!(error.to_string().contains("451"), "{error}");
+}
+
+fn attachment(headers: &str, body: &str) -> String {
+    format!("--b\r\n{headers}\r\n\r\n{body}\r\n")
+}
+
+fn mixed(parts: &[String]) -> String {
+    let parts = parts.concat();
+    format!("Content-Type: multipart/mixed; boundary=b\r\n\r\n{parts}--b--\r\n")
+}
+
+#[tokio::test]
+async fn attachments_keep_their_exact_bytes() {
+    let harness = Harness::start().await;
+    let mut client = Client::connect(harness.port).await;
+    let bytes: Vec<u8> = (0..=255).cycle().take(5000).collect();
+    let encoded = BASE64.encode(&bytes);
+    let lines: Vec<_> = encoded.as_bytes().chunks(76).collect();
+    let nested = "Subject: Inner\r\n\r\nInner text";
+    let sent = mixed(&[
+        attachment("Content-Type: text/plain", "Hi"),
+        attachment(
+            "Content-Type: Application/PDF; name=a.pdf\r\n\
+             Content-Disposition: attachment; filename=\"Report 1.pdf\"\r\n\
+             Content-Transfer-Encoding: base64",
+            &String::from_utf8(lines.join(&b"\r\n"[..])).unwrap(),
+        ),
+        attachment("Content-Type: message/rfc822", nested),
+    ]);
+    client.send(&["a@example.test"], &sent).await;
+
+    let message = harness.newest();
+    let [report, inner] = &message.attachments[..] else {
+        panic!("{:?}", message.attachments);
+    };
+    let expected = Attachment {
+        part: report.part,
+        name: "Report 1.pdf".to_owned(),
+        content_type: "application/pdf".to_owned(),
+        size: bytes.len(),
+    };
+    assert_eq!(*report, expected);
+    let read = |part| harness.core.attachment(message.summary.id, part).unwrap();
+    let file = read(report.part).unwrap();
+    assert_eq!(file.name, "Report 1.pdf");
+    assert!(file.bytes == bytes);
+    assert_eq!(inner.name, "attachment.eml");
+    assert_eq!(read(inner.part).unwrap().bytes, nested.as_bytes());
+    assert_eq!(read(1), None, "the body is not an attachment");
+    assert_eq!(read(99), None);
+}
+
+#[tokio::test]
+async fn images_in_the_html_are_not_attachments() {
+    let harness = Harness::start().await;
+    let mut client = Client::connect(harness.port).await;
+
+    client.send(&["a@example.test"], EMBEDDED).await;
+    let names = |message: Message| {
+        let names = message.attachments.into_iter().map(|a| a.name);
+        names.collect::<Vec<_>>()
+    };
+    assert_eq!(names(harness.newest()), ["a.pdf"]);
+
+    let unused = EMBEDDED
+        .replace("cid:logo2@app", "")
+        .replace("cid:logo2%40app", "");
+    client.send(&["a@example.test"], &unused).await;
+    assert_eq!(names(harness.newest()), ["attachment.gif", "a.pdf"]);
+}
+
+#[tokio::test]
+async fn attachment_names_are_safe_to_save() {
+    let harness = Harness::start().await;
+    let mut client = Client::connect(harness.port).await;
+    let named = |parameter: &str| {
+        let headers =
+            format!("Content-Type: image/png\r\nContent-Disposition: attachment{parameter}");
+        attachment(&headers, "x")
+    };
+    let sent = mixed(&[
+        named("; filename=\"../../etc/passwd\""),
+        named("; filename=\"C:\\\\temp\\\\a.txt\""),
+        named("; filename=\"..\""),
+        named(""),
+        named("; filename*=UTF-8''r%C3%A9sum%C3%A9%2Epdf"),
+        named("; filename=\"=?UTF-8?B?5L2g5aW9LnR4dA==?=\""),
+        named("; filename=\".hidden\""),
+        named("; filename=\"PASSWD\""),
+    ]);
+    client.send(&["a@example.test"], &sent).await;
+
+    let attachments = harness.newest().attachments;
+    let names: Vec<_> = attachments.iter().map(|a| a.name.as_str()).collect();
+    let expected = [
+        "passwd",
+        "a.txt",
+        "attachment.png",
+        "attachment (2).png",
+        "résumé.pdf",
+        "你好.txt",
+        "hidden",
+        "PASSWD (2)",
+    ];
+    assert_eq!(names, expected);
+}
+
+#[tokio::test]
+async fn a_message_file_is_the_raw_source_named_by_subject() {
+    let harness = Harness::start().await;
+    let mut client = Client::connect(harness.port).await;
+    let long = format!("{}x", "é".repeat(300));
+    let cases = [
+        ("Order 1/2: done", "Order 1-2- done.eml".to_owned()),
+        ("", "message.eml".to_owned()),
+        (long.as_str(), format!("{}x.eml", "é".repeat(99))),
+    ];
+
+    for (subject, expected) in cases {
+        let sent = format!("Subject: {subject}\r\n\r\nHi\r\n");
+        client.send(&["a@example.test"], &sent).await;
+        let id = harness.newest().summary.id;
+        let file = harness.core.message_file(id).unwrap().unwrap();
+        assert_eq!(file.name, expected);
+        assert_eq!(file.bytes, sent.as_bytes());
+    }
+    assert_eq!(harness.core.message_file(99).unwrap(), None);
 }

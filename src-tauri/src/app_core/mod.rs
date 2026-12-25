@@ -3,6 +3,7 @@
 //! Nothing in here knows about Tauri. The shell passes in an [`EventSink`] and
 //! calls the methods on [`Core`].
 
+mod file_name;
 mod mime;
 mod port_owner;
 mod preview;
@@ -28,7 +29,7 @@ use tokio::{
     time::timeout,
 };
 
-pub use mime::Header;
+pub use mime::{Attachment, Header};
 pub use preview::{Resource, SCHEME as PREVIEW_SCHEME};
 use store::Store;
 pub use store::{Mailbox, Message, MessageSummary, Place, Settings};
@@ -84,6 +85,13 @@ pub enum ServerState {
         port: u16,
         reason: String,
     },
+}
+
+/// A file to save.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct File {
+    pub name: String,
+    pub bytes: Vec<u8>,
 }
 
 /// Dropping the core stops the server from accepting connections.
@@ -275,6 +283,31 @@ impl Core {
     /// The bytes the app sent, or `None` if the message is gone.
     pub fn raw_source(&self, id: i64) -> Result<Option<Vec<u8>>, CoreError> {
         self.store.raw_source(id)
+    }
+
+    /// The message as an `.eml` file, or `None` if it is gone.
+    pub fn message_file(&self, id: i64) -> Result<Option<File>, CoreError> {
+        let (Some(message), Some(bytes)) = (self.open_message(id)?, self.raw_source(id)?) else {
+            return Ok(None);
+        };
+        let name = file_name::for_message(message.summary.subject.as_deref());
+        Ok(Some(File { name, bytes }))
+    }
+
+    /// One of the message's attachments, or `None` if there is no such part.
+    pub fn attachment(&self, id: i64, part: u32) -> Result<Option<File>, CoreError> {
+        let (Some(message), Some(raw)) = (self.open_message(id)?, self.raw_source(id)?) else {
+            return Ok(None);
+        };
+        let mut attachments = message.attachments.into_iter();
+        let listed = attachments.find(|attachment| attachment.part == part);
+        let file = listed.and_then(|listed| {
+            Some(File {
+                name: listed.name,
+                bytes: mime::attachment_bytes(&raw, part)?,
+            })
+        });
+        Ok(file)
     }
 }
 

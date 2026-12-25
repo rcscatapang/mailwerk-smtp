@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Trash2 } from "lucide-react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { Download, Trash2 } from "lucide-react";
+import { AttachmentRow } from "@/components/attachment-row";
 import { MessageViews } from "@/components/message-views";
 import { Button } from "@/components/ui/button";
 import { formatFullTime, formatSize, subjectText } from "@/lib/format";
-import { openMessage, type Message } from "@/lib/tauri";
+import { openMessage, saveMessage, type Message } from "@/lib/tauri";
 
 interface MessagePaneProps {
   id: number | null;
@@ -37,6 +38,7 @@ export function MessagePane({ id, onDelete }: MessagePaneProps) {
   return (
     <>
       <MessageHeader message={message.data} onDelete={onDelete} />
+      <AttachmentRow key={message.data.id} message={message.data} />
       <MessageViews message={message.data} />
     </>
   );
@@ -49,11 +51,12 @@ interface MessageHeaderProps {
 
 function MessageHeader({ message, onDelete }: MessageHeaderProps) {
   const [showDetails, setShowDetails] = useState(false);
+  const save = useMutation({ mutationFn: saveMessage });
 
   return (
     <header className="border-b px-4 py-2.5">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0 flex-1 space-y-0.5">
+      <div className="flex items-start justify-between gap-1">
+        <div className="min-w-0 flex-1 space-y-0.5 pr-3">
           <h1
             className="truncate text-base font-semibold select-text"
             title={subjectText(message.subject)}
@@ -82,6 +85,17 @@ function MessageHeader({ message, onDelete }: MessageHeaderProps) {
           variant="ghost"
           size="icon"
           className="size-8"
+          aria-label="Save message"
+          title="Save as .eml"
+          disabled={save.isPending}
+          onClick={() => save.mutate(message.id)}
+        >
+          <Download aria-hidden />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-8"
           aria-label="Delete message"
           title="Delete message (⌫)"
           onClick={() => onDelete(message.id)}
@@ -89,6 +103,11 @@ function MessageHeader({ message, onDelete }: MessageHeaderProps) {
           <Trash2 aria-hidden />
         </Button>
       </div>
+      {save.isError && save.variables === message.id && (
+        <p role="alert" className="pt-1.5 text-xs text-destructive">
+          {String(save.error)}
+        </p>
+      )}
       {showDetails && <Details message={message} />}
     </header>
   );

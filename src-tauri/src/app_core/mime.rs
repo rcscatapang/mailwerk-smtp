@@ -7,10 +7,23 @@ use mail_parser::{
 };
 use serde::Serialize;
 
+use super::file_name;
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Header {
     pub name: String,
     pub value: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Attachment {
+    /// Identifies the part within its message.
+    pub part: u32,
+    /// Safe to use as a file name, and different from the message's others.
+    pub name: String,
+    pub content_type: String,
+    pub size: usize,
 }
 
 /// What the database keeps beside the raw source, so that listing and searching
@@ -51,6 +64,7 @@ pub struct Content {
     pub text: Option<String>,
     pub html: Option<String>,
     pub headers: Vec<Header>,
+    pub attachments: Vec<Attachment>,
     pub message_id: Option<String>,
     /// The addresses in the To and Cc headers.
     pub named_recipients: Vec<String>,
@@ -70,10 +84,60 @@ impl Content {
             text: text_body(&message),
             html: html_body(&message),
             headers: headers.collect(),
+            attachments: attachments(&message),
             message_id: message.message_id().map(str::to_owned),
             named_recipients: named.flat_map(addresses).collect(),
         }
     }
+}
+
+/// The files of a message, without the images that its HTML shows.
+fn attachments(message: &Message) -> Vec<Attachment> {
+    let html = html_body(message).unwrap_or_default();
+    let is_embedded = |part: &MessagePart| {
+        let links = part.content_id().map(cid_links);
+        links.is_some_and(|links| links.iter().any(|link| html.contains(link)))
+    };
+    let mut names = Vec::new();
+    let mut attachments = Vec::new();
+    for part in message.attachments().filter(|part| !is_embedded(part)) {
+        let content_type = content_type(&part);
+        let name = file_name::for_attachment(part.attachment_name(), &content_type);
+        let name = file_name::unique(name, &names);
+        names.push(name.clone());
+        attachments.push(Attachment {
+            part: part.id(),
+            name,
+            content_type,
+            size: part.decoded_len(),
+        });
+    }
+    attachments
+}
+
+/// An attachment's bytes as they were before the app encoded them.
+pub fn attachment_bytes(raw: &[u8], part: u32) -> Option<Vec<u8>> {
+    let message = MessageParser::new().parse(raw)?;
+    let part = message.attachments().find(|other| other.id() == part)?;
+    Some(part.decoded().into_owned())
+}
+
+/// Both ways that HTML can link to an embedded part. An "@" may be written as
+/// "%40".
+pub fn cid_links(content_id: &str) -> [String; 2] {
+    [
+        format!("cid:{content_id}"),
+        format!("cid:{}", content_id.replace('@', "%40")),
+    ]
+}
+
+/// In lower case and without parameters.
+pub fn content_type(part: &MessagePart) -> String {
+    let Some(content_type) = part.content_type() else {
+        return "application/octet-stream".to_owned();
+    };
+    let subtype = content_type.subtype().unwrap_or_default();
+    format!("{}/{subtype}", content_type.ctype()).to_lowercase()
 }
 
 /// The parser lists an HTML part as the text body of a message without text,

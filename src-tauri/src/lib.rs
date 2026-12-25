@@ -41,6 +41,8 @@ const SETTINGS_EVENT: &str = "settings-changed";
 
 const SETTINGS_MENU_ID: &str = "settings";
 
+const MESSAGE_GONE: &str = "This message was deleted.";
+
 const HIDDEN_ARG: &str = "--hidden";
 
 /// Forwards core events to the windows, the menubar, and the notifications.
@@ -167,6 +169,25 @@ fn describe_mailbox(core: &Core, id: i64) -> Result<(String, String), String> {
     Ok((name, dialogs::count_messages(messages.len() as u32)))
 }
 
+#[tauri::command]
+async fn save_message(window: WebviewWindow, core: State<'_, Core>, id: i64) -> Result<(), String> {
+    let file = core.message_file(id).map_err(|e| e.to_string())?;
+    dialogs::save(&window, &file.ok_or(MESSAGE_GONE)?)
+}
+
+#[tauri::command]
+async fn save_attachment(
+    window: WebviewWindow,
+    core: State<'_, Core>,
+    message_id: i64,
+    part: u32,
+) -> Result<(), String> {
+    let file = core
+        .attachment(message_id, part)
+        .map_err(|e| e.to_string())?;
+    dialogs::save(&window, &file.ok_or(MESSAGE_GONE)?)
+}
+
 /// Sends plain bytes, because a large message is slow to send as JSON.
 #[tauri::command(async)]
 fn get_raw_source(core: State<Core>, id: i64) -> Result<Response, String> {
@@ -274,6 +295,8 @@ pub fn run() {
             get_raw_source,
             mark_read,
             mark_all_read,
+            save_message,
+            save_attachment,
             set_muted,
             delete_message,
             clear_mailbox,

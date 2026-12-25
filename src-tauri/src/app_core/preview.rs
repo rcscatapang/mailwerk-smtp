@@ -23,9 +23,8 @@ pub fn document(raw: &[u8], remote_content: bool) -> Option<Resource> {
     let message = MessageParser::new().parse(raw)?;
     let mut html = mime::html_body(&message)?;
     for (content_id, index) in embedded_parts(&message) {
-        // An "@" in a link may be written as "%40".
-        for written in [content_id.replace('@', "%40"), content_id] {
-            html = html.replace(&format!("cid:{written}"), &format!("part/{index}"));
+        for link in mime::cid_links(&content_id) {
+            html = html.replace(&link, &format!("part/{index}"));
         }
     }
     Some(Resource {
@@ -40,10 +39,8 @@ pub fn part(raw: &[u8], index: usize) -> Option<Resource> {
     let message = MessageParser::new().parse(raw)?;
     let part = message.parts().nth(index)?;
     part.content_id()?;
-    let content_type = part.content_type()?;
-    let subtype = content_type.subtype().unwrap_or_default();
     Some(Resource {
-        content_type: format!("{}/{subtype}", content_type.ctype()),
+        content_type: mime::content_type(&part),
         policy: policy(false),
         body: part.decoded().into_owned(),
     })

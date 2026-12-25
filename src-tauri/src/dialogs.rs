@@ -3,6 +3,8 @@
 use tauri::WebviewWindow;
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
+use crate::app_core::File;
+
 /// Asks before deleting something. `action` names the button that does it.
 pub fn confirm_deletion(
     window: &WebviewWindow,
@@ -19,6 +21,23 @@ pub fn confirm_deletion(
         .buttons(buttons)
         .parent(window)
         .blocking_show()
+}
+
+/// Asks where to save `file` and writes it there. Does nothing if the user
+/// cancels.
+pub fn save(window: &WebviewWindow, file: &File) -> Result<(), String> {
+    let chosen = window
+        .dialog()
+        .file()
+        .set_parent(window)
+        .set_file_name(&file.name)
+        .blocking_save_file();
+    let Some(chosen) = chosen else {
+        return Ok(());
+    };
+    let path = chosen.into_path().map_err(|e| e.to_string())?;
+    std::fs::write(&path, &file.bytes)
+        .map_err(|error| format!("Could not save {}: {error}", path.display()))
 }
 
 pub fn count_messages(count: u32) -> String {

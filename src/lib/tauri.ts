@@ -94,6 +94,15 @@ export interface Message extends MessageSummary {
   text: string | null;
   html: string | null;
   headers: Header[];
+  attachments: Attachment[];
+}
+
+export interface Attachment {
+  /** Identifies the part within its message. */
+  part: number;
+  name: string;
+  contentType: string;
+  size: number;
 }
 
 export interface Header {
@@ -105,6 +114,16 @@ export type ServerState =
   | { status: "listening"; port: number }
   | { status: "portTaken"; port: number; app: string | null }
   | { status: "failed"; port: number; reason: string };
+
+/** Asks where to save the message as an `.eml` file. */
+export function saveMessage(id: number): Promise<void> {
+  return invoke("save_message", { id });
+}
+
+/** Asks where to save the attachment. */
+export function saveAttachment(messageId: number, part: number): Promise<void> {
+  return invoke("save_attachment", { messageId, part });
+}
 
 export function markRead(id: number): Promise<void> {
   return invoke("mark_read", { id });
