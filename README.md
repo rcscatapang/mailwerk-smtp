@@ -17,7 +17,8 @@ A macOS menubar app that catches email from local development. Your app sends to
 - An HTML preview with the remote images, web fonts, and embedded images a customer would see. Links open in your browser. A setting blocks remote content.
 - Text, HTML source, header, and raw source views, each with a copy button. "Details" shows every recipient, including Bcc.
 - Messages are kept after a restart.
-- A Settings window for the port and for launching at login.
+- A menubar menu with the server state and the unread count. Mailwerk keeps catching mail with its window closed, and its Dock icon shows only while a window is open.
+- A Settings window for the port and for launching at login. A login launch opens no window.
 
 To send mail from a Laravel project, set these lines in its `.env`:
 

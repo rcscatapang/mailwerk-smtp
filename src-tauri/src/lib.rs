@@ -2,10 +2,12 @@
 // =====================
 // This app lives in the menubar/tray, not in its window:
 //
-//   - Closing the main window HIDES it (see `on_window_event` below). The process
+//   - Closing the main window HIDES it (see `windows.rs`). The process
 //     keeps running.
 //   - The tray menu is the only way to fully quit: "Quit" calls `app.exit(0)`.
 //   - "Open" re-shows and focuses the hidden window.
+//   - The Dock icon shows only while a window is open.
+//   - The login item starts the app with no window.
 //   - As a safety net, `RunEvent::ExitRequested` without an exit code (e.g. the
 //     last window being destroyed) is vetoed so the process never dies silently;
 //     an explicit `app.exit(..)` from the tray passes through.
@@ -14,6 +16,7 @@ pub mod app_core;
 mod dialogs;
 mod notifications;
 mod preview;
+mod tray;
 mod windows;
 
 use std::sync::Arc;
@@ -22,8 +25,7 @@ use serde::Serialize;
 use tauri::{
     ipc::Response,
     menu::{Menu, MenuItem, PredefinedMenuItem},
-    tray::TrayIconBuilder,
-    AppHandle, Emitter, Manager, State, WebviewWindow, WindowEvent, Wry,
+    ActivationPolicy, AppHandle, Emitter, Manager, RunEvent, State, WebviewWindow, Wry,
 };
 use tauri_plugin_autostart::ManagerExt;
 use tokio::sync::mpsc::UnboundedSender;
@@ -39,7 +41,9 @@ const SETTINGS_EVENT: &str = "settings-changed";
 
 const SETTINGS_MENU_ID: &str = "settings";
 
-/// Forwards core events to the windows, and new mail to the notifications.
+const HIDDEN_ARG: &str = "--hidden";
+
+/// Forwards core events to the windows, the menubar, and the notifications.
 struct AppEvents {
     app: AppHandle,
     arrivals: UnboundedSender<MessageSummary>,
@@ -56,16 +60,19 @@ impl AppEvents {
 impl EventSink for AppEvents {
     fn message_stored(&self, message: &MessageSummary) {
         self.emit(MESSAGE_STORED_EVENT, message);
+        tray::refresh(&self.app);
         // Fails only while the app quits.
         let _ = self.arrivals.send(message.clone());
     }
 
     fn messages_changed(&self) {
         self.emit(MESSAGES_CHANGED_EVENT, &());
+        tray::refresh(&self.app);
     }
 
     fn server_state_changed(&self, state: &ServerState) {
         self.emit(SERVER_STATE_EVENT, state);
+        tray::refresh(&self.app);
     }
 
     fn settings_changed(&self, settings: &Settings) {
@@ -223,8 +230,8 @@ fn set_launch_at_login(app: AppHandle, enabled: bool) -> Result<bool, String> {
 }
 
 #[tauri::command]
-async fn open_settings(app: AppHandle) -> Result<(), String> {
-    windows::show_settings(&app).map_err(|e| e.to_string())
+async fn open_settings(app: AppHandle) {
+    windows::show_settings(&app);
 }
 
 /// The standard Mac menu with Settings added to the app's own submenu.
@@ -240,8 +247,12 @@ fn app_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
-        .plugin(tauri_plugin_autostart::Builder::new().build())
+    let mut app = tauri::Builder::default()
+        .plugin(
+            tauri_plugin_autostart::Builder::new()
+                .arg(HIDDEN_ARG)
+                .build(),
+        )
         .plugin(preview::plugin())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
@@ -267,9 +278,7 @@ pub fn run() {
         .menu(app_menu)
         .on_menu_event(|app, event| {
             if event.id == SETTINGS_MENU_ID {
-                if let Err(error) = windows::show_settings(app) {
-                    eprintln!("could not open Settings: {error}");
-                }
+                windows::show_settings(app);
             }
         })
         .setup(|app| {
@@ -284,41 +293,35 @@ pub fn run() {
             ))?;
             app.manage(core);
 
-            let open = MenuItem::with_id(app, "open", "Open", true, None::<&str>)?;
-            let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open, &quit])?;
-
-            TrayIconBuilder::with_id("main-tray")
-                // A template icon is drawn in one color to match the menubar theme.
-                .icon_templated(app.default_window_icon().expect("bundled icon").clone())
-                .menu(&menu)
-                .on_menu_event(|app, event| match event.id.as_ref() {
-                    "open" => windows::show_main(app),
-                    "quit" => app.exit(0),
-                    _ => {}
-                })
-                .build(app)?;
-
+            tray::create(app.handle())?;
+            if !opened_at_login() {
+                windows::show_main(app.handle());
+            }
             Ok(())
         })
-        .on_window_event(|window, event| {
-            // Tray-first: closing the main window hides it. See the top comment.
-            if let WindowEvent::CloseRequested { api, .. } = event {
-                if window.label() == windows::MAIN {
-                    let _ = window.hide();
-                    api.prevent_close();
-                }
-            }
-        })
+        .on_window_event(windows::on_event)
         .build(tauri::generate_context!())
-        .expect("error while building tauri application")
-        .run(|_app, event| {
-            if let tauri::RunEvent::ExitRequested { code, api, .. } = event {
-                // Veto implicit exits (no code = not from `app.exit`); the tray
-                // menu's Quit passes an explicit code and is allowed through.
-                if code.is_none() {
-                    api.prevent_exit();
-                }
-            }
-        });
+        .expect("error while building tauri application");
+    if opened_at_login() {
+        app.set_activation_policy(ActivationPolicy::Accessory);
+    }
+    app.run(|app, event| match event {
+        // Veto implicit exits (no code = not from `app.exit`); the tray menu's
+        // Quit passes an explicit code and is allowed through.
+        RunEvent::ExitRequested {
+            code: None, api, ..
+        } => api.prevent_exit(),
+        // The user opened the app again while it was running.
+        RunEvent::Reopen {
+            has_visible_windows: false,
+            ..
+        } => windows::show_main(app),
+        _ => {}
+    });
+}
+
+/// The login item passes [`HIDDEN_ARG`], so that starting the Mac opens no
+/// window.
+fn opened_at_login() -> bool {
+    std::env::args().any(|arg| arg == HIDDEN_ARG)
 }
