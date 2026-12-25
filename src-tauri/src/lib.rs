@@ -145,7 +145,7 @@ fn describe_mailbox(core: &Core, id: i64) -> Result<(String, String), String> {
     let mailbox = mailboxes.into_iter().find(|mailbox| mailbox.id == id);
     let name = mailbox.ok_or("This mailbox no longer exists.")?.name;
     let messages = core.list_messages(Some(id)).map_err(|e| e.to_string())?;
-    Ok((name, dialogs::count_messages(messages.len())))
+    Ok((name, dialogs::count_messages(messages.len() as u32)))
 }
 
 /// Sends plain bytes, because a large message is slow to send as JSON.
@@ -166,8 +166,27 @@ fn get_settings(core: State<Core>) -> Result<Settings, String> {
     core.settings().map_err(|e| e.to_string())
 }
 
+/// Asks first when a lower message limit deletes mail, and changes nothing if
+/// the user cancels.
 #[tauri::command]
-fn update_settings(core: State<Core>, settings: Settings) -> Result<(), String> {
+async fn update_settings(
+    window: WebviewWindow,
+    core: State<'_, Core>,
+    settings: Settings,
+) -> Result<(), String> {
+    let limit = settings.message_limit;
+    let deleted = core.count_over_limit(limit).map_err(|e| e.to_string())?;
+    if limit > 0 && deleted > 0 {
+        let kept = dialogs::count_messages(limit);
+        let question = format!("Keep only {kept} in each mailbox?");
+        let detail = format!(
+            "This deletes the oldest mail: {} in total.",
+            dialogs::count_messages(deleted)
+        );
+        if !dialogs::confirm_deletion(&window, &question, &detail, "Delete Messages") {
+            return Ok(());
+        }
+    }
     core.update_settings(&settings).map_err(|e| e.to_string())
 }
 

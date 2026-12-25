@@ -17,8 +17,8 @@ use tokio::{
 };
 
 use super::{
-    smtp::MAX_MESSAGE_SIZE, Core, EventSink, Message, MessageSummary, Resource, ServerState,
-    Settings,
+    smtp::MAX_MESSAGE_SIZE, Core, CoreError, EventSink, Message, MessageSummary, Resource,
+    ServerState, Settings,
 };
 
 const REPLY_TIMEOUT: Duration = Duration::from_secs(5);
@@ -115,6 +115,19 @@ impl Harness {
         rusqlite::Connection::open(self.data_dir.path().join("mail.db")).unwrap()
     }
 
+    fn set_message_limit(&self, message_limit: u32) -> Result<(), CoreError> {
+        self.core.update_settings(&Settings {
+            message_limit,
+            ..self.core.settings().unwrap()
+        })
+    }
+
+    fn message_ids(&self, mailbox: &str) -> Vec<i64> {
+        let messages = self.core.list_messages(None).unwrap();
+        let in_mailbox = messages.iter().filter(|m| m.mailbox == mailbox);
+        in_mailbox.map(|message| message.id).collect()
+    }
+
     fn changes(&self) -> usize {
         self.recorder.changes.load(Ordering::Relaxed)
     }
@@ -191,9 +204,17 @@ impl Client {
     }
 }
 
+/// macOS may offer a port that another app holds on all interfaces, so this
+/// skips ports that answer.
 fn free_port() -> u16 {
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    listener.local_addr().unwrap().port()
+    loop {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        drop(listener);
+        if std::net::TcpStream::connect(("127.0.0.1", port)).is_err() {
+            return port;
+        }
+    }
 }
 
 /// Holds a port on all interfaces, not only on loopback.
@@ -694,6 +715,7 @@ async fn preview_policy_follows_the_remote_content_setting() {
 
     let settings = Settings {
         remote_content: false,
+        ..harness.core.settings().unwrap()
     };
     harness.core.update_settings(&settings).unwrap();
     let policy = harness.preview().policy;
@@ -877,4 +899,47 @@ async fn a_deleted_mailbox_returns_with_new_mail() {
 
     harness.fill(&["shop"]).await;
     assert_eq!(harness.mailboxes(), ["shop", "blog"]);
+}
+
+#[tokio::test]
+async fn new_mail_removes_the_oldest_in_its_mailbox() {
+    let harness = Harness::start().await;
+    assert_eq!(harness.core.settings().unwrap().message_limit, 500);
+    harness.set_message_limit(2).unwrap();
+
+    harness.fill(&["blog", "shop", "shop"]).await;
+    let shop = harness.message_ids("shop");
+    assert_eq!(shop.len(), 2, "at the limit nothing is removed");
+
+    let harness = harness.restart().await;
+    harness.fill(&["shop"]).await;
+
+    let after = harness.message_ids("shop");
+    assert_eq!(after.len(), 2);
+    assert_eq!(after[1], shop[0], "the newer of the two stays");
+    assert_eq!(harness.message_ids("blog").len(), 1);
+}
+
+#[tokio::test]
+async fn lowering_the_limit_deletes_the_oldest_mail() {
+    let harness = Harness::start().await;
+    harness
+        .fill(&["shop", "shop", "shop", "blog", "blog"])
+        .await;
+    let (shop, blog) = (harness.message_ids("shop"), harness.message_ids("blog"));
+
+    assert_eq!(harness.core.count_over_limit(1).unwrap(), 3);
+    assert_eq!(harness.core.count_over_limit(2).unwrap(), 1);
+    assert_eq!(harness.core.count_over_limit(3).unwrap(), 0);
+    assert!(harness.set_message_limit(0).is_err());
+    assert_eq!(harness.message_ids("shop"), shop, "nothing changed yet");
+    assert_eq!(harness.changes(), 0);
+
+    harness.set_message_limit(1).unwrap();
+    assert_eq!(harness.message_ids("shop"), shop[..1]);
+    assert_eq!(harness.message_ids("blog"), blog[..1]);
+    assert_eq!(harness.changes(), 1);
+
+    harness.set_message_limit(10).unwrap();
+    assert_eq!(harness.changes(), 1, "raising the limit deletes nothing");
 }

@@ -21,7 +21,7 @@ pub fn confirm_deletion(
         .blocking_show()
 }
 
-pub fn count_messages(count: usize) -> String {
+pub fn count_messages(count: u32) -> String {
     match count {
         1 => "1 message".to_owned(),
         count => format!("{count} messages"),

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { NumberForm } from "@/components/number-form";
 import { PortForm } from "@/components/port-form";
 import { useServerState } from "@/hooks/use-server-state";
 import { useSettings } from "@/hooks/use-settings";
@@ -9,6 +10,9 @@ import {
   setLaunchAtLogin,
   updateSettings,
 } from "@/lib/tauri";
+
+/** The largest number the core can store. */
+const MAX_MESSAGE_LIMIT = 4_294_967_295;
 
 export function SettingsWindow() {
   const server = useServerState();
@@ -26,6 +30,9 @@ export function SettingsWindow() {
       </Section>
       <Section title="Preview">
         <RemoteContent />
+      </Section>
+      <Section title="Storage">
+        <MessageLimit />
       </Section>
       <Section title="Startup">
         <LaunchAtLogin />
@@ -59,6 +66,35 @@ function RemoteContent() {
       }
       error={error}
     />
+  );
+}
+
+function MessageLimit() {
+  const settings = useSettings();
+  const change = useMutation({ mutationFn: updateSettings });
+  if (!settings.data) return null;
+  const { messageLimit } = settings.data;
+
+  return (
+    <>
+      <p className="text-sm text-muted-foreground">
+        Each mailbox keeps its newest {messageLimit.toLocaleString()}{" "}
+        {messageLimit === 1 ? "message" : "messages"}. Older ones are deleted.
+      </p>
+      <NumberForm
+        key={messageLimit}
+        label="Messages to keep"
+        buttonLabel="Save"
+        initial={messageLimit}
+        min={1}
+        max={MAX_MESSAGE_LIMIT}
+        isPending={change.isPending}
+        problem={change.error && String(change.error)}
+        onSubmit={(messageLimit) =>
+          change.mutate({ ...settings.data, messageLimit })
+        }
+      />
+    </>
   );
 }
 

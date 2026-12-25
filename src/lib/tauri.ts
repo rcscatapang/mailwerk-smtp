@@ -9,12 +9,15 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 export interface Settings {
   /** Whether previews load images and fonts from the network. */
   remoteContent: boolean;
+  /** How many messages each mailbox keeps. */
+  messageLimit: number;
 }
 
 export function getSettings(): Promise<Settings> {
   return invoke<Settings>("get_settings");
 }
 
+/** Asks the user first when a lower limit deletes messages. */
 export function updateSettings(settings: Settings): Promise<void> {
   return invoke("update_settings", { settings });
 }

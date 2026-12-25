@@ -18,6 +18,8 @@ use super::{
     CoreError,
 };
 
+const DEFAULT_MESSAGE_LIMIT: u32 = 500;
+
 /// The mailbox for mail sent without a username.
 const UNSORTED: &str = "Unsorted";
 
@@ -92,6 +94,8 @@ pub struct ReceivedMessage {
 pub struct Settings {
     /// Whether previews load images and fonts from the network.
     pub remote_content: bool,
+    /// How many messages each mailbox keeps. At least 1.
+    pub message_limit: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -183,6 +187,7 @@ impl Store {
         )?;
         let recipients = message.envelope_to.join("\n");
         index(&tx, id, &subject, &sender, &recipients, &fields.body)?;
+        delete_oldest(&tx, mailbox_id, message_limit(&tx)?)?;
         tx.commit()?;
 
         Ok(MessageSummary {
@@ -380,7 +385,7 @@ impl Store {
     }
 
     pub fn port(&self) -> Result<Option<u16>, CoreError> {
-        self.setting("port")
+        setting(&self.conn(), "port")
     }
 
     pub fn save_port(&self, port: u16) -> Result<(), CoreError> {
@@ -388,23 +393,41 @@ impl Store {
     }
 
     pub fn settings(&self) -> Result<Settings, CoreError> {
+        let conn = self.conn();
         Ok(Settings {
-            remote_content: self.setting("remote_content")?.unwrap_or(true),
+            remote_content: setting(&conn, "remote_content")?.unwrap_or(true),
+            message_limit: message_limit(&conn)?,
         })
     }
 
-    pub fn save_settings(&self, settings: &Settings) -> Result<(), CoreError> {
-        save_setting(&self.conn(), "remote_content", settings.remote_content)
+    /// Also deletes the messages over the limit. Returns whether there were
+    /// any.
+    pub fn save_settings(&self, settings: &Settings) -> Result<bool, CoreError> {
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        save_setting(&tx, "remote_content", settings.remote_content)?;
+        save_setting(&tx, "message_limit", settings.message_limit)?;
+        let mailbox_ids: Vec<i64> = tx
+            .prepare("SELECT id FROM mailboxes")?
+            .query_map([], |row| row.get(0))?
+            .collect::<Result<_, _>>()?;
+        let mut deleted = 0;
+        for mailbox_id in mailbox_ids {
+            deleted += delete_oldest(&tx, mailbox_id, settings.message_limit)?;
+        }
+        tx.commit()?;
+        Ok(deleted > 0)
     }
 
-    fn setting<T: FromSql>(&self, key: &str) -> Result<Option<T>, CoreError> {
-        let value = self
-            .conn()
-            .query_row("SELECT value FROM settings WHERE key = ?1", [key], |row| {
-                row.get(0)
-            })
-            .optional()?;
-        Ok(value)
+    /// How many messages a limit would delete.
+    pub fn count_over_limit(&self, limit: u32) -> Result<u32, CoreError> {
+        let count = self.conn().query_row(
+            "SELECT COALESCE(SUM(MAX(total - ?1, 0)), 0)
+             FROM (SELECT COUNT(*) AS total FROM messages GROUP BY mailbox_id)",
+            [limit],
+            |row| row.get(0),
+        )?;
+        Ok(count)
     }
 
     /// Every write is one transaction, which rolls back if its thread panics,
@@ -436,6 +459,30 @@ fn migrate(conn: &mut Connection) -> Result<(), CoreError> {
         tx.commit()?;
     }
     Ok(())
+}
+
+fn setting<T: FromSql>(conn: &Connection, key: &str) -> Result<Option<T>, CoreError> {
+    let value = conn
+        .query_row("SELECT value FROM settings WHERE key = ?1", [key], |row| {
+            row.get(0)
+        })
+        .optional()?;
+    Ok(value)
+}
+
+fn message_limit(conn: &Connection) -> Result<u32, CoreError> {
+    Ok(setting(conn, "message_limit")?.unwrap_or(DEFAULT_MESSAGE_LIMIT))
+}
+
+/// Keeps the newest `limit` messages of a mailbox. Returns how many it deleted.
+fn delete_oldest(conn: &Connection, mailbox_id: i64, limit: u32) -> rusqlite::Result<usize> {
+    conn.execute(
+        "DELETE FROM messages
+         WHERE mailbox_id = ?1 AND id <=
+           (SELECT id FROM messages WHERE mailbox_id = ?1
+            ORDER BY id DESC LIMIT 1 OFFSET ?2)",
+        params![mailbox_id, limit],
+    )
 }
 
 fn save_setting(conn: &Connection, key: &str, value: impl ToSql) -> Result<(), CoreError> {

@@ -12,6 +12,7 @@ A macOS menubar app that catches email from local development. Your app sends to
 - Unread counts for each mailbox. Opening a message marks it as read, and one button marks a whole mailbox.
 - Search by subject, sender, recipient, and body, in one mailbox or in all of them.
 - The Delete key removes the open message. A mailbox can be emptied or deleted after a confirmation.
+- Each mailbox keeps its newest 500 messages. You can change the limit in Settings.
 - An HTML preview with the remote images, web fonts, and embedded images a customer would see. Links open in your browser. A setting blocks remote content.
 - Text, HTML source, header, and raw source views, each with a copy button. "Details" shows every recipient, including Bcc.
 - Messages are kept after a restart.

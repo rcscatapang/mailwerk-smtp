@@ -50,6 +50,8 @@ pub enum CoreError {
     Database(#[from] rusqlite::Error),
     #[error("the port must be from {LOWEST_PORT} to {}", u16::MAX)]
     InvalidPort,
+    #[error("a mailbox must keep at least 1 message")]
+    InvalidMessageLimit,
 }
 
 /// Receives what happens in the core. Called from the SMTP server's tasks, so
@@ -148,10 +150,20 @@ impl Core {
         self.store.settings()
     }
 
+    /// Saves the settings and deletes the messages over a lowered limit.
     pub fn update_settings(&self, settings: &Settings) -> Result<(), CoreError> {
-        self.store.save_settings(settings)?;
+        if settings.message_limit == 0 {
+            return Err(CoreError::InvalidMessageLimit);
+        }
+        let deleted = self.store.save_settings(settings)?;
         self.sink.settings_changed(settings);
+        self.report_change(deleted);
         Ok(())
+    }
+
+    /// How many stored messages a limit would delete.
+    pub fn count_over_limit(&self, limit: u32) -> Result<u32, CoreError> {
+        self.store.count_over_limit(limit)
     }
 
     /// The message's HTML with the policy to serve it under, or `None` when
