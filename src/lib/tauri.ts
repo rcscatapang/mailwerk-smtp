@@ -86,6 +86,20 @@ export function markAllRead(mailboxId: number | null): Promise<void> {
   return invoke("mark_all_read", { mailboxId });
 }
 
+export function deleteMessage(id: number): Promise<void> {
+  return invoke("delete_message", { id });
+}
+
+/** Asks the user first. Deletes the messages and keeps the mailbox. */
+export function clearMailbox(id: number): Promise<void> {
+  return invoke("clear_mailbox", { id });
+}
+
+/** Asks the user first. */
+export function deleteMailbox(id: number): Promise<void> {
+  return invoke("delete_mailbox", { id });
+}
+
 /** Messages were changed or removed. New mail has its own event. */
 export function onMessagesChanged(handler: () => void): Promise<UnlistenFn> {
   return listen("messages-changed", handler);

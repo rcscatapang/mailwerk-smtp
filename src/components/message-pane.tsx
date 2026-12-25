@@ -1,11 +1,17 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Trash2 } from "lucide-react";
 import { MessageViews } from "@/components/message-views";
 import { Button } from "@/components/ui/button";
 import { formatFullTime, formatSize, subjectText } from "@/lib/format";
 import { openMessage, type Message } from "@/lib/tauri";
 
-export function MessagePane({ id }: { id: number | null }) {
+interface MessagePaneProps {
+  id: number | null;
+  onDelete: (id: number) => void;
+}
+
+export function MessagePane({ id, onDelete }: MessagePaneProps) {
   const message = useQuery({
     queryKey: ["message", id],
     queryFn: () => (id === null ? null : openMessage(id)),
@@ -23,19 +29,25 @@ export function MessagePane({ id }: { id: number | null }) {
   if (!message.data) {
     return (
       <p className="m-auto text-sm text-muted-foreground">
-        {id === null ? "Select a message to read it." : ""}
+        {id === null && "Select a message to read it."}
+        {message.isSuccess && id !== null && "This message was deleted."}
       </p>
     );
   }
   return (
     <>
-      <MessageHeader message={message.data} />
+      <MessageHeader message={message.data} onDelete={onDelete} />
       <MessageViews message={message.data} />
     </>
   );
 }
 
-function MessageHeader({ message }: { message: Message }) {
+interface MessageHeaderProps {
+  message: Message;
+  onDelete: (id: number) => void;
+}
+
+function MessageHeader({ message, onDelete }: MessageHeaderProps) {
   const [showDetails, setShowDetails] = useState(false);
 
   return (
@@ -65,6 +77,16 @@ function MessageHeader({ message }: { message: Message }) {
           onClick={() => setShowDetails(!showDetails)}
         >
           Details
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-8"
+          aria-label="Delete message"
+          title="Delete message (⌫)"
+          onClick={() => onDelete(message.id)}
+        >
+          <Trash2 aria-hidden />
         </Button>
       </div>
       {showDetails && <Details message={message} />}

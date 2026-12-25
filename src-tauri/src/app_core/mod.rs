@@ -209,6 +209,27 @@ impl Core {
         Ok(())
     }
 
+    pub fn delete_message(&self, id: i64) -> Result<(), CoreError> {
+        let changed = self.store.delete_message(id)?;
+        self.report_change(changed);
+        Ok(())
+    }
+
+    /// Deletes a mailbox's messages and keeps the mailbox.
+    pub fn clear_mailbox(&self, id: i64) -> Result<(), CoreError> {
+        let changed = self.store.clear_mailbox(id)?;
+        self.report_change(changed);
+        Ok(())
+    }
+
+    /// Deletes a mailbox and its messages. It returns when its project sends
+    /// mail again.
+    pub fn delete_mailbox(&self, id: i64) -> Result<(), CoreError> {
+        let changed = self.store.delete_mailbox(id)?;
+        self.report_change(changed);
+        Ok(())
+    }
+
     fn report_change(&self, changed: bool) {
         if changed {
             self.sink.messages_changed();

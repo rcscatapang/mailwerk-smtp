@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCheck, Settings } from "lucide-react";
+import { CheckCheck, Ellipsis, Settings } from "lucide-react";
 import { MailboxList } from "@/components/mailbox-list";
 import { MessageList } from "@/components/message-list";
 import { MessagePane } from "@/components/message-pane";
@@ -10,7 +10,9 @@ import { ServerProblem, ServerStatus } from "@/components/server-status";
 import { Button } from "@/components/ui/button";
 import { useStoredState } from "@/hooks/use-stored-state";
 import { useTauriEvent } from "@/hooks/use-tauri-event";
+import { showMailboxMenu } from "@/lib/mailbox-menu";
 import {
+  deleteMessage,
   listMailboxes,
   listMessages,
   markAllRead,
@@ -28,8 +30,8 @@ const MESSAGES = { min: 220, max: 520 };
 const isNumber = (value: unknown) => typeof value === "number";
 const isMailboxId = (value: unknown) => value === null || isNumber(value);
 
-/** True where the arrow keys already have a job, such as a text field. */
-function usesArrowKeys(target: EventTarget | null) {
+/** True where arrow and Delete keys already have a job, such as a text field. */
+function handlesKeys(target: EventTarget | null) {
   return (
     target instanceof HTMLElement &&
     target.closest("input, textarea, select, [role=separator]") !== null
@@ -85,10 +87,15 @@ export function MailWindow() {
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-      if (!step || !messages.data?.length || usesArrowKeys(event.target)) {
+      if (handlesKeys(event.target)) return;
+      // Holding the key down must not empty the mailbox.
+      if (event.key === "Backspace" && selectedId !== null && !event.repeat) {
+        event.preventDefault();
+        void deleteMessage(selectedId);
         return;
       }
+      const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+      if (!step || !messages.data?.length) return;
       event.preventDefault();
       const current = messages.data.findIndex(
         (message) => message.id === selectedId,
@@ -100,6 +107,30 @@ export function MailWindow() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [messages.data, selectedId]);
+
+  // When the open message is removed, open the one below it, or the one above
+  // if it was the last.
+  const listKey = `${mailboxId} ${search}`;
+  const listed = useRef({ key: listKey, ids: [] as number[] });
+  useEffect(() => {
+    if (!messages.data) return;
+    const before = listed.current;
+    const ids = messages.data.map((message) => message.id);
+    listed.current = { key: listKey, ids };
+    const remaining = new Set(ids);
+    if (selectedId === null || remaining.has(selectedId)) return;
+    const index = before.key === listKey ? before.ids.indexOf(selectedId) : -1;
+    if (index < 0) {
+      // Outside the search results, or deleted with its mailbox.
+      void queryClient.invalidateQueries({ queryKey: ["message", selectedId] });
+      return;
+    }
+    const nearest = [
+      ...before.ids.slice(index + 1),
+      ...before.ids.slice(0, index).reverse(),
+    ];
+    setSelectedId(nearest.find((id) => remaining.has(id)) ?? null);
+  }, [messages.data, listKey, selectedId, queryClient]);
 
   function selectMailbox(id: number | null) {
     setMailboxId(id);
@@ -125,6 +156,7 @@ export function MailWindow() {
             mailboxes={mailboxes.data ?? []}
             selectedId={mailboxId}
             onSelect={selectMailbox}
+            onShowMenu={(mailbox) => void showMailboxMenu(mailbox)}
           />
           <footer className="flex items-center justify-between gap-2 border-t py-1 pr-1 pl-4 text-xs text-muted-foreground">
             <ServerStatus />
@@ -156,7 +188,7 @@ export function MailWindow() {
             <Button
               variant="ghost"
               size="icon"
-              className="size-7"
+              className="ml-auto size-7"
               aria-label="Mark all as read"
               title="Mark all as read"
               disabled={!hasUnread}
@@ -164,6 +196,18 @@ export function MailWindow() {
             >
               <CheckCheck aria-hidden />
             </Button>
+            {mailbox && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-7"
+                aria-label="Mailbox actions"
+                title="Mailbox actions"
+                onClick={() => void showMailboxMenu(mailbox)}
+              >
+                <Ellipsis aria-hidden />
+              </Button>
+            )}
             </div>
             <SearchField onSearch={setSearch} />
           </header>
@@ -181,7 +225,7 @@ export function MailWindow() {
           )}
           {!!messages.data?.length && (
             <MessageList
-              key={`${mailboxId} ${search}`}
+              key={listKey}
               messages={messages.data}
               selectedId={selectedId}
               onSelect={setSelectedId}
@@ -196,7 +240,10 @@ export function MailWindow() {
           {...MESSAGES}
         />
         <main className="flex min-w-0 flex-1 flex-col">
-          <MessagePane id={selectedId} />
+          <MessagePane
+            id={selectedId}
+            onDelete={(id) => void deleteMessage(id)}
+          />
         </main>
       </div>
     </div>

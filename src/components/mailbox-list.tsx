@@ -7,12 +7,14 @@ interface MailboxListProps {
   /** `null` is All mail. */
   selectedId: number | null;
   onSelect: (id: number | null) => void;
+  onShowMenu: (mailbox: Mailbox) => void;
 }
 
 export function MailboxList({
   mailboxes,
   selectedId,
   onSelect,
+  onShowMenu,
 }: MailboxListProps) {
   const allUnread = mailboxes.reduce((sum, { unread }) => sum + unread, 0);
   const rows = [
@@ -32,6 +34,10 @@ export function MailboxList({
                 type="button"
                 aria-current={selected || undefined}
                 onClick={() => onSelect(row.id)}
+                onContextMenu={(event) => {
+                  event.preventDefault();
+                  if (row.id !== null) onShowMenu(row);
+                }}
                 className={cn(
                   "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
                   selected && "bg-accent font-medium",

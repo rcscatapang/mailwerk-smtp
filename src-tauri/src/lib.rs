@@ -11,6 +11,7 @@
 //     an explicit `app.exit(..)` from the tray passes through.
 
 pub mod app_core;
+mod dialogs;
 mod preview;
 mod windows;
 
@@ -21,7 +22,7 @@ use tauri::{
     ipc::Response,
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::TrayIconBuilder,
-    AppHandle, Emitter, Manager, State, WindowEvent, Wry,
+    AppHandle, Emitter, Manager, State, WebviewWindow, WindowEvent, Wry,
 };
 use tauri_plugin_autostart::ManagerExt;
 
@@ -100,6 +101,53 @@ fn mark_all_read(core: State<Core>, mailbox_id: Option<i64>) -> Result<(), Strin
     core.mark_all_read(mailbox_id).map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+fn delete_message(core: State<Core>, id: i64) -> Result<(), String> {
+    core.delete_message(id).map_err(|e| e.to_string())
+}
+
+/// Does nothing if the user cancels.
+#[tauri::command]
+async fn clear_mailbox(
+    window: WebviewWindow,
+    core: State<'_, Core>,
+    id: i64,
+) -> Result<(), String> {
+    let (name, messages) = describe_mailbox(&core, id)?;
+    let question = format!("Delete all messages in \"{name}\"?");
+    let detail = format!("This deletes {messages}. The mailbox stays.");
+    if dialogs::confirm_deletion(&window, &question, &detail, "Delete Messages") {
+        core.clear_mailbox(id).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/// Does nothing if the user cancels.
+#[tauri::command]
+async fn delete_mailbox(
+    window: WebviewWindow,
+    core: State<'_, Core>,
+    id: i64,
+) -> Result<(), String> {
+    let (name, messages) = describe_mailbox(&core, id)?;
+    let question = format!("Delete the mailbox \"{name}\"?");
+    let detail =
+        format!("This deletes {messages}. The mailbox returns when its project sends mail again.");
+    if dialogs::confirm_deletion(&window, &question, &detail, "Delete Mailbox") {
+        core.delete_mailbox(id).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/// A mailbox's name, and its message count in words.
+fn describe_mailbox(core: &Core, id: i64) -> Result<(String, String), String> {
+    let mailboxes = core.list_mailboxes().map_err(|e| e.to_string())?;
+    let mailbox = mailboxes.into_iter().find(|mailbox| mailbox.id == id);
+    let name = mailbox.ok_or("This mailbox no longer exists.")?.name;
+    let messages = core.list_messages(Some(id)).map_err(|e| e.to_string())?;
+    Ok((name, dialogs::count_messages(messages.len())))
+}
+
 /// Sends plain bytes, because a large message is slow to send as JSON.
 #[tauri::command(async)]
 fn get_raw_source(core: State<Core>, id: i64) -> Result<Response, String> {
@@ -164,6 +212,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .plugin(preview::plugin())
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             get_settings,
             update_settings,
@@ -176,6 +225,9 @@ pub fn run() {
             get_raw_source,
             mark_read,
             mark_all_read,
+            delete_message,
+            clear_mailbox,
+            delete_mailbox,
             get_server_state,
             change_port
         ])

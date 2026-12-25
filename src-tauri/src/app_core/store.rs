@@ -250,6 +250,30 @@ impl Store {
         Ok(changed > 0)
     }
 
+    /// Returns whether the message existed.
+    pub fn delete_message(&self, id: i64) -> Result<bool, CoreError> {
+        let deleted = self
+            .conn()
+            .execute("DELETE FROM messages WHERE id = ?1", [id])?;
+        Ok(deleted > 0)
+    }
+
+    /// Returns whether the mailbox had messages.
+    pub fn clear_mailbox(&self, id: i64) -> Result<bool, CoreError> {
+        let deleted = self
+            .conn()
+            .execute("DELETE FROM messages WHERE mailbox_id = ?1", [id])?;
+        Ok(deleted > 0)
+    }
+
+    /// Returns whether the mailbox existed.
+    pub fn delete_mailbox(&self, id: i64) -> Result<bool, CoreError> {
+        let deleted = self
+            .conn()
+            .execute("DELETE FROM mailboxes WHERE id = ?1", [id])?;
+        Ok(deleted > 0)
+    }
+
     /// Finds messages that contain every word of `text`, newest first. The last
     /// letters of a word may be missing. Blank text finds every message.
     pub fn search(

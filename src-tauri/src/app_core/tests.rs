@@ -111,6 +111,10 @@ impl Harness {
         mailboxes.iter().find(|m| m.name == name).unwrap().id
     }
 
+    fn database(&self) -> rusqlite::Connection {
+        rusqlite::Connection::open(self.data_dir.path().join("mail.db")).unwrap()
+    }
+
     fn changes(&self) -> usize {
         self.recorder.changes.load(Ordering::Relaxed)
     }
@@ -807,9 +811,8 @@ async fn mail_stored_before_search_existed_is_searchable() {
     let harness = Harness::start().await;
     let mut client = Client::connect(harness.port).await;
     client.send(&["buyer@example.test"], SEARCHABLE).await;
-    let database = harness.data_dir.path().join("mail.db");
-    let emptied = rusqlite::Connection::open(database)
-        .unwrap()
+    let emptied = harness
+        .database()
         .execute("DELETE FROM message_search", [])
         .unwrap();
     assert_eq!(emptied, 1);
@@ -819,4 +822,59 @@ async fn mail_stored_before_search_existed_is_searchable() {
     for text in ["invoice", "shop", "buyer", "booking"] {
         assert_eq!(harness.core.search(None, text).unwrap().len(), 1, "{text}");
     }
+}
+
+#[tokio::test]
+async fn deletes_one_message() {
+    let harness = Harness::start().await;
+    harness.fill(&["shop", "shop", "blog"]).await;
+    let messages = harness.core.list_messages(None).unwrap();
+    let deleted = messages[1].id;
+
+    harness.core.delete_message(deleted).unwrap();
+
+    assert_eq!(harness.mailboxes(), ["blog", "shop"]);
+    assert_eq!(harness.core.search(None, "hello").unwrap().len(), 2);
+    assert_eq!(harness.core.open_message(deleted).unwrap(), None);
+    assert_eq!(harness.core.raw_source(deleted).unwrap(), None);
+    assert_eq!(harness.unread(), [("blog".into(), 1), ("shop".into(), 1)]);
+    assert_eq!(harness.changes(), 1);
+    harness.core.delete_message(deleted).unwrap();
+    assert_eq!(harness.changes(), 1, "it was already gone");
+}
+
+#[tokio::test]
+async fn clears_a_mailbox_and_keeps_it() {
+    let harness = Harness::start().await;
+    harness.fill(&["shop", "shop", "blog"]).await;
+
+    let shop = harness.mailbox_id("shop");
+    harness.core.clear_mailbox(shop).unwrap();
+
+    assert_eq!(harness.mailboxes(), ["blog"]);
+    assert_eq!(harness.unread(), [("blog".into(), 1), ("shop".into(), 0)]);
+    assert_eq!(harness.core.search(None, "hello").unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn a_deleted_mailbox_returns_with_new_mail() {
+    let harness = Harness::start().await;
+    harness.fill(&["shop", "shop", "blog"]).await;
+    let old = harness.core.list_messages(None).unwrap()[2].id;
+
+    let shop = harness.mailbox_id("shop");
+    harness.core.delete_mailbox(shop).unwrap();
+
+    assert_eq!(harness.mailboxes(), ["blog"]);
+    assert_eq!(harness.unread(), [("blog".into(), 1)]);
+    assert_eq!(harness.core.raw_source(old).unwrap(), None);
+    let count = "SELECT COUNT(*) FROM message_search";
+    let indexed: u32 = harness
+        .database()
+        .query_row(count, [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(indexed, 1, "deleted mail leaves no words behind");
+
+    harness.fill(&["shop"]).await;
+    assert_eq!(harness.mailboxes(), ["shop", "blog"]);
 }
