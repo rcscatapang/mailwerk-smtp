@@ -182,6 +182,15 @@ impl Core {
         self.store.list_messages(mailbox_id)
     }
 
+    /// The messages that contain every word of `text`, newest first.
+    pub fn search(
+        &self,
+        mailbox_id: Option<i64>,
+        text: &str,
+    ) -> Result<Vec<MessageSummary>, CoreError> {
+        self.store.search(mailbox_id, text)
+    }
+
     /// One message, or `None` if it is gone.
     pub fn open_message(&self, id: i64) -> Result<Option<Message>, CoreError> {
         self.store.open_message(id)

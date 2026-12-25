@@ -740,3 +740,83 @@ async fn marks_one_mailbox_or_all_mail_as_read() {
     assert_eq!(harness.unread(), [("blog".into(), 0), ("shop".into(), 0)]);
     assert_eq!(harness.changes(), 2);
 }
+
+/// Has the words `invoice`, `shop`, `buyer`, `booking`, and `café`.
+const SEARCHABLE: &str = "Subject: Invoice 42 \"final\"\r\nFrom: Shop <shop@example.test>\r\n\
+    Content-Type: text/html; charset=utf-8\r\n\r\n\
+    <style>.hidden{}</style><p class=\"fancy\">Your booking AND caf\u{e9}</p>\r\n";
+
+#[tokio::test]
+async fn searches_subject_people_and_body() {
+    let harness = Harness::start().await;
+    let mut client = Client::connect(harness.port).await;
+    client.send(&["buyer@example.test"], SEARCHABLE).await;
+    client.send(&["a@other.test"], HELLO).await;
+    let finds = |text: &str| harness.core.search(None, text).unwrap().len();
+
+    let found = [
+        "invoice",
+        "SHOP",
+        "buyer@example.test",
+        "buyer@exam",
+        "book",
+        "cafe",
+        "invoice booking",
+    ];
+    for text in found {
+        assert_eq!(finds(text), 1, "{text}");
+    }
+    for text in ["fancy", "class", "hidden", "ooking", "invoice missing"] {
+        assert_eq!(finds(text), 0, "{text}");
+    }
+    assert_eq!(finds("  "), 2, "blank text finds everything");
+}
+
+#[tokio::test]
+async fn search_reads_syntax_as_plain_text() {
+    let harness = Harness::start().await;
+    let mut client = Client::connect(harness.port).await;
+    client.send(&["buyer@example.test"], SEARCHABLE).await;
+    let finds = |text: &str| harness.core.search(None, text).unwrap().len();
+
+    assert_eq!(finds("\"final\""), 1);
+    assert_eq!(finds("booking AND"), 1);
+    assert_eq!(finds("booking OR missing"), 0);
+    assert_eq!(finds("subject:invoice"), 0);
+    assert_eq!(finds("NOT booking"), 0);
+    for text in ["\"", "*", "@", "-", "(", "NEAR(", "^a", "a\0b", "{a}:", "'"] {
+        finds(text);
+    }
+}
+
+#[tokio::test]
+async fn search_stays_in_the_mailbox() {
+    let harness = Harness::start().await;
+    harness.fill(&["shop", "blog", "blog"]).await;
+    let blog = harness.mailbox_id("blog");
+
+    let found = harness.core.search(Some(blog), "example").unwrap();
+    assert_eq!(found.len(), 2);
+    assert!(found.iter().all(|message| message.mailbox == "blog"));
+    assert!(found[0].id > found[1].id, "newest first");
+    assert_eq!(harness.core.search(None, "example").unwrap().len(), 3);
+}
+
+#[tokio::test]
+async fn mail_stored_before_search_existed_is_searchable() {
+    let harness = Harness::start().await;
+    let mut client = Client::connect(harness.port).await;
+    client.send(&["buyer@example.test"], SEARCHABLE).await;
+    let database = harness.data_dir.path().join("mail.db");
+    let emptied = rusqlite::Connection::open(database)
+        .unwrap()
+        .execute("DELETE FROM message_search", [])
+        .unwrap();
+    assert_eq!(emptied, 1);
+
+    let harness = harness.restart().await;
+
+    for text in ["invoice", "shop", "buyer", "booking"] {
+        assert_eq!(harness.core.search(None, text).unwrap().len(), 1, "{text}");
+    }
+}

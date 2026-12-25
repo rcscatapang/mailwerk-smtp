@@ -2,7 +2,9 @@
 
 use std::borrow::Cow;
 
-use mail_parser::{AddressList, Message, MessageParser, MessagePart, PartKind};
+use mail_parser::{
+    decoders::html::html_to_text, AddressList, Message, MessageParser, MessagePart, PartKind,
+};
 use serde::Serialize;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -11,20 +13,20 @@ pub struct Header {
     pub value: String,
 }
 
-/// What the message list shows. Kept in the database, so that listing does not
-/// read raw sources.
-pub struct ListFields {
+/// What the database keeps beside the raw source, so that listing and searching
+/// do not read it.
+#[derive(Default)]
+pub struct StoredFields {
     pub sender: Option<String>,
     pub subject: Option<String>,
+    /// The words of the text and HTML bodies, without HTML tags.
+    pub body: String,
 }
 
-impl ListFields {
+impl StoredFields {
     pub fn parse(raw: &[u8]) -> Self {
         let Some(message) = MessageParser::new().parse(raw) else {
-            return Self {
-                sender: None,
-                subject: None,
-            };
+            return Self::default();
         };
         let from = message.from().and_then(|from| from.first());
         let sender = from.and_then(|from| match (from.name(), from.address()) {
@@ -32,9 +34,12 @@ impl ListFields {
             (Some(only), None) | (None, Some(only)) => Some(only.to_owned()),
             (None, None) => None,
         });
+        let html_words = html_body(&message).map(|html| html_to_text(&html));
+        let bodies = [text_body(&message), html_words];
         Self {
             sender,
             subject: message.subject().map(str::to_owned),
+            body: bodies.into_iter().flatten().collect::<Vec<_>>().join("\n"),
         }
     }
 }
@@ -62,7 +67,7 @@ impl Content {
         });
         let named = message.all_to().chain(message.all_cc());
         Self {
-            text: join_bodies(message.text_body().filter(|part| !is_html(part))),
+            text: text_body(&message),
             html: html_body(&message),
             headers: headers.collect(),
             message_id: message.message_id().map(str::to_owned),
@@ -75,6 +80,10 @@ impl Content {
 /// and the other way around, so each body is filtered by what the app sent.
 fn is_html(part: &MessagePart) -> bool {
     matches!(part.kind(), PartKind::Html)
+}
+
+fn text_body(message: &Message) -> Option<String> {
+    join_bodies(message.text_body().filter(|part| !is_html(part)))
 }
 
 pub fn html_body(message: &Message) -> Option<String> {

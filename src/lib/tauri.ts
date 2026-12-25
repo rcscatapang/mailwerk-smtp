@@ -101,10 +101,12 @@ export function listMailboxes(): Promise<Mailbox[]> {
 }
 
 /** `null` lists every mailbox. */
+/** `null` lists every mailbox. Blank `search` lists every message. */
 export function listMessages(
   mailboxId: number | null,
+  search: string,
 ): Promise<MessageSummary[]> {
-  return invoke<MessageSummary[]>("list_messages", { mailboxId });
+  return invoke<MessageSummary[]>("list_messages", { mailboxId, search });
 }
 
 /** Resolves to `null` when the message is gone. */

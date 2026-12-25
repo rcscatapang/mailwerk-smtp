@@ -5,6 +5,7 @@ import { MailboxList } from "@/components/mailbox-list";
 import { MessageList } from "@/components/message-list";
 import { MessagePane } from "@/components/message-pane";
 import { PaneDivider } from "@/components/pane-divider";
+import { SearchField } from "@/components/search-field";
 import { ServerProblem, ServerStatus } from "@/components/server-status";
 import { Button } from "@/components/ui/button";
 import { useStoredState } from "@/hooks/use-stored-state";
@@ -52,6 +53,7 @@ export function MailWindow() {
     null,
     isMailboxId,
   );
+  const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
   const mailboxes = useQuery({
@@ -63,8 +65,8 @@ export function MailWindow() {
     mailboxes.data?.find((mailbox) => mailbox.id === storedMailboxId)?.id ??
     null;
   const messages = useQuery({
-    queryKey: ["messages", mailboxId],
-    queryFn: () => listMessages(mailboxId),
+    queryKey: ["messages", mailboxId, search],
+    queryFn: () => listMessages(mailboxId, search),
     enabled: mailboxes.isSuccess,
   });
 
@@ -106,7 +108,10 @@ export function MailWindow() {
 
   const error = mailboxes.error ?? messages.error;
   const mailbox = mailboxes.data?.find(({ id }) => id === mailboxId);
-  const hasUnread = messages.data?.some((message) => !message.isRead);
+  const mailboxName = mailbox?.name ?? "All mail";
+  const hasUnread = (mailbox ? [mailbox] : mailboxes.data)?.some(
+    ({ unread }) => unread > 0,
+  );
 
   return (
     <div className="flex h-screen flex-col overflow-hidden select-none">
@@ -145,10 +150,9 @@ export function MailWindow() {
           style={{ width: messagesWidth }}
           className="flex max-w-[40%] shrink-0 flex-col"
         >
-          <header className="flex h-10 shrink-0 items-center justify-between gap-2 border-b pr-1.5 pl-3">
-            <h2 className="truncate text-sm font-semibold">
-              {mailbox?.name ?? "All mail"}
-            </h2>
+          <header className="border-b px-3 pt-1.5 pb-2">
+            <div className="flex items-center justify-between gap-2 pb-1">
+              <h2 className="truncate text-sm font-semibold">{mailboxName}</h2>
             <Button
               variant="ghost"
               size="icon"
@@ -160,6 +164,8 @@ export function MailWindow() {
             >
               <CheckCheck aria-hidden />
             </Button>
+            </div>
+            <SearchField onSearch={setSearch} />
           </header>
           {error && (
             <p role="alert" className="p-4 text-sm text-destructive">
@@ -167,13 +173,15 @@ export function MailWindow() {
             </p>
           )}
           {messages.data?.length === 0 && (
-            <p className="m-auto p-4 text-center text-sm text-muted-foreground">
-              No messages yet.
+            <p className="m-auto max-w-full p-4 text-center text-sm break-words text-muted-foreground">
+              {search
+                ? `No messages in ${mailboxName} match "${search}".`
+                : "No messages yet."}
             </p>
           )}
           {!!messages.data?.length && (
             <MessageList
-              key={mailboxId}
+              key={`${mailboxId} ${search}`}
               messages={messages.data}
               selectedId={selectedId}
               onSelect={setSelectedId}

@@ -14,7 +14,7 @@ use rusqlite::{
 use serde::{Deserialize, Serialize};
 
 use super::{
-    mime::{Content, Header, ListFields},
+    mime::{Content, Header, StoredFields},
     CoreError,
 };
 
@@ -57,6 +57,18 @@ const MIGRATIONS: &[&str] = &[
     "
     ALTER TABLE messages ADD COLUMN is_read INTEGER NOT NULL DEFAULT 0;
     CREATE INDEX idx_messages_unread ON messages (mailbox_id) WHERE is_read = 0;
+    ",
+    // An index without its own copy of the text. The row ID is the message ID.
+    // `Store::index_missing` fills it for mail stored before this version.
+    "
+    CREATE VIRTUAL TABLE message_search USING fts5 (
+      subject, sender, recipients, body,
+      content = '', contentless_delete = 1,
+      tokenize = 'unicode61 remove_diacritics 2'
+    );
+    CREATE TRIGGER messages_delete_search AFTER DELETE ON messages BEGIN
+      DELETE FROM message_search WHERE rowid = old.id;
+    END;
     ",
 ];
 
@@ -130,14 +142,16 @@ impl Store {
         let mut conn = Connection::open(path)?;
         conn.pragma_update(None, "foreign_keys", "ON")?;
         migrate(&mut conn)?;
-        Ok(Self {
+        let store = Self {
             conn: Mutex::new(conn),
-        })
+        };
+        store.index_missing()?;
+        Ok(store)
     }
 
     /// Commits the message and creates its mailbox if this is the first one.
     pub fn add(&self, message: &ReceivedMessage) -> Result<MessageSummary, CoreError> {
-        let fields = ListFields::parse(&message.raw);
+        let fields = StoredFields::parse(&message.raw);
         let sender = fields
             .sender
             .unwrap_or_else(|| message.envelope_from.clone());
@@ -167,6 +181,8 @@ impl Store {
             "INSERT INTO message_sources (message_id, raw) VALUES (?1, ?2)",
             params![id, message.raw],
         )?;
+        let recipients = message.envelope_to.join("\n");
+        index(&tx, id, &subject, &sender, &recipients, &fields.body)?;
         tx.commit()?;
 
         Ok(MessageSummary {
@@ -232,6 +248,58 @@ impl Store {
             [mailbox_id],
         )?;
         Ok(changed > 0)
+    }
+
+    /// Finds messages that contain every word of `text`, newest first. The last
+    /// letters of a word may be missing. Blank text finds every message.
+    pub fn search(
+        &self,
+        mailbox_id: Option<i64>,
+        text: &str,
+    ) -> Result<Vec<MessageSummary>, CoreError> {
+        if text.trim().is_empty() {
+            return self.list_messages(mailbox_id);
+        }
+        let conn = self.conn();
+        let mut statement = conn.prepare(&format!(
+            "{SELECT_SUMMARY}
+             WHERE (?1 IS NULL OR messages.mailbox_id = ?1)
+               AND messages.id IN
+                 (SELECT rowid FROM message_search WHERE message_search MATCH ?2)
+             ORDER BY messages.id DESC"
+        ))?;
+        let messages = statement
+            .query_map(params![mailbox_id, search_query(text)], summary_from_row)?
+            .collect::<Result<_, _>>()?;
+        Ok(messages)
+    }
+
+    fn index_missing(&self) -> Result<(), CoreError> {
+        let conn = self.conn();
+        let missing: Vec<i64> = conn
+            .prepare("SELECT id FROM messages WHERE id NOT IN (SELECT rowid FROM message_search)")?
+            .query_map([], |row| row.get(0))?
+            .collect::<Result<_, _>>()?;
+        for id in missing {
+            let (sender, recipients, raw): (String, String, Vec<u8>) = conn.query_row(
+                "SELECT messages.sender, messages.envelope_to, message_sources.raw
+                 FROM messages
+                 JOIN message_sources ON message_sources.message_id = messages.id
+                 WHERE messages.id = ?1",
+                [id],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )?;
+            let fields = StoredFields::parse(&raw);
+            index(
+                &conn,
+                id,
+                &fields.subject,
+                &sender,
+                &recipients,
+                &fields.body,
+            )?;
+        }
+        Ok(())
     }
 
     pub fn open_message(&self, id: i64) -> Result<Option<Message>, CoreError> {
@@ -353,6 +421,33 @@ fn save_setting(conn: &Connection, key: &str, value: impl ToSql) -> Result<(), C
         params![key, value],
     )?;
     Ok(())
+}
+
+fn index(
+    conn: &Connection,
+    message_id: i64,
+    subject: &Option<String>,
+    sender: &str,
+    recipients: &str,
+    body: &str,
+) -> rusqlite::Result<()> {
+    conn.execute(
+        "INSERT INTO message_search (rowid, subject, sender, recipients, body)
+         VALUES (?1, ?2, ?3, ?4, ?5)",
+        params![message_id, subject, sender, recipients, body],
+    )?;
+    Ok(())
+}
+
+/// Quotes each word, so that SQLite reads none of them as search syntax. The
+/// `*` matches words that start with it.
+fn search_query(text: &str) -> String {
+    let words = text.split(|c: char| c.is_whitespace() || c == '\0');
+    words
+        .filter(|word| !word.is_empty())
+        .map(|word| format!("\"{}\"*", word.replace('"', "\"\"")))
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn mailbox_name(username: Option<&str>) -> &str {

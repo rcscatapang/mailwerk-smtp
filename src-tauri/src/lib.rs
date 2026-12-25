@@ -70,15 +70,16 @@ fn list_mailboxes(core: State<Core>) -> Result<Vec<Mailbox>, String> {
     core.list_mailboxes().map_err(|e| e.to_string())
 }
 
+/// Blank `search` lists every message.
 #[tauri::command]
 fn list_messages(
     core: State<Core>,
     mailbox_id: Option<i64>,
+    search: &str,
 ) -> Result<Vec<MessageSummary>, String> {
-    core.list_messages(mailbox_id).map_err(|e| e.to_string())
+    core.search(mailbox_id, search).map_err(|e| e.to_string())
 }
 
-/// Runs off the main thread, because parsing a large message takes time.
 #[tauri::command(async)]
 fn open_message(core: State<Core>, id: i64) -> Result<Option<Message>, String> {
     core.open_message(id).map_err(|e| e.to_string())

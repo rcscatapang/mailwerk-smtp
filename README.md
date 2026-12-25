@@ -10,6 +10,7 @@ A macOS menubar app that catches email from local development. Your app sends to
 - One mailbox per project. The SMTP username names it, ignoring case, and the first message creates it. Mail sent without a username goes to "Unsorted".
 - One window with your mailboxes, the message list, and the open message. New mail appears at once, and the up and down arrows move through messages.
 - Unread counts for each mailbox. Opening a message marks it as read, and one button marks a whole mailbox.
+- Search by subject, sender, recipient, and body, in one mailbox or in all of them.
 - An HTML preview with the remote images, web fonts, and embedded images a customer would see. Links open in your browser. A setting blocks remote content.
 - Text, HTML source, header, and raw source views, each with a copy button. "Details" shows every recipient, including Bcc.
 - Messages are kept after a restart.
