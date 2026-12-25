@@ -991,3 +991,32 @@ async fn finds_what_is_left_of_a_message() {
     harness.core.delete_mailbox(mailbox_id).unwrap();
     assert_eq!(find(), Place::default());
 }
+
+#[tokio::test]
+async fn the_test_email_arrives_like_any_other() {
+    let harness = Harness::start().await;
+
+    harness.core.send_test_email().await.unwrap();
+
+    let message = harness.newest();
+    assert_eq!(message.summary.mailbox, "Test");
+    let subject = message.summary.subject.as_deref();
+    assert_eq!(subject, Some("Test email from Mailwerk"));
+    assert_eq!(message.summary.recipients, ["you@example.com"]);
+    assert!(message.text.unwrap().contains("is catching mail"));
+    assert!(message.html.unwrap().contains("</html>"));
+    assert_eq!(harness.recorder.messages.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn the_test_email_needs_a_listening_server() {
+    let (_other_app, port) = hold_port();
+    let data_dir = tempfile::tempdir().unwrap();
+    let recorder = Arc::new(Recorder::default());
+    let core = Core::start(data_dir.path(), port, recorder).await.unwrap();
+
+    let result = core.send_test_email().await;
+
+    assert!(matches!(result, Err(CoreError::NotListening)));
+    assert_eq!(core.list_messages(None).unwrap(), []);
+}

@@ -37,7 +37,8 @@ export function ServerProblem() {
     <section className="space-y-3 border-b border-destructive/50 bg-destructive/5 p-4">
       <p role="alert" className="text-sm">
         <strong className="font-medium">Not catching mail.</strong> {problem}{" "}
-        {state.status === "portTaken" && "Quit that app and try again, or use another port."}
+        {state.status === "portTaken" &&
+          "Quit that app and try again, or use another port."}
       </p>
       <div className="flex flex-wrap items-start gap-4">
         <Button

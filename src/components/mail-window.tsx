@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCheck, Ellipsis, Settings } from "lucide-react";
+import { ConnectProject } from "@/components/connect-project";
 import { MailboxList } from "@/components/mailbox-list";
 import { MessageList } from "@/components/message-list";
 import { MessagePane } from "@/components/message-pane";
@@ -194,74 +195,99 @@ export function MailWindow() {
           onResize={setMailboxesWidth}
           {...MAILBOXES}
         />
-        <section
-          style={{ width: messagesWidth }}
-          className="flex max-w-[40%] shrink-0 flex-col"
-        >
-          <header className="border-b px-3 pt-1.5 pb-2">
-            <div className="flex items-center justify-between gap-2 pb-1">
-              <h2 className="truncate text-sm font-semibold">{mailboxName}</h2>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="ml-auto size-7"
-              aria-label="Mark all as read"
-              title="Mark all as read"
-              disabled={!hasUnread}
-              onClick={() => void markAllRead(mailboxId)}
+        {mailboxes.data?.length === 0 ? (
+          <FirstRun />
+        ) : (
+          <>
+            <section
+              style={{ width: messagesWidth }}
+              className="flex max-w-[40%] shrink-0 flex-col"
             >
-              <CheckCheck aria-hidden />
-            </Button>
-            {mailbox && (
-              <Button
-                variant="ghost"
-                size="icon"
-                className="size-7"
-                aria-label="Mailbox actions"
-                title="Mailbox actions"
-                onClick={() => void showMailboxMenu(mailbox)}
-              >
-                <Ellipsis aria-hidden />
-              </Button>
-            )}
-            </div>
-            <SearchField key={searchKey} onSearch={setSearch} />
-          </header>
-          {error && (
-            <p role="alert" className="p-4 text-sm text-destructive">
-              {String(error)}
-            </p>
-          )}
-          {messages.data?.length === 0 && (
-            <p className="m-auto max-w-full p-4 text-center text-sm break-words text-muted-foreground">
-              {search
-                ? `No messages in ${mailboxName} match "${search}".`
-                : "No messages yet."}
-            </p>
-          )}
-          {!!messages.data?.length && (
-            <MessageList
-              key={listKey}
-              messages={messages.data}
-              selectedId={selectedId}
-              onSelect={setSelectedId}
-              showMailbox={mailboxId === null}
+              <header className="border-b px-3 pt-1.5 pb-2">
+                <div className="flex items-center justify-between gap-2 pb-1">
+                  <h2 className="truncate text-sm font-semibold">
+                    {mailboxName}
+                  </h2>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="ml-auto size-7"
+                    aria-label="Mark all as read"
+                    title="Mark all as read"
+                    disabled={!hasUnread}
+                    onClick={() => void markAllRead(mailboxId)}
+                  >
+                    <CheckCheck aria-hidden />
+                  </Button>
+                  {mailbox && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="size-7"
+                      aria-label="Mailbox actions"
+                      title="Mailbox actions"
+                      onClick={() => void showMailboxMenu(mailbox)}
+                    >
+                      <Ellipsis aria-hidden />
+                    </Button>
+                  )}
+                </div>
+                <SearchField key={searchKey} onSearch={setSearch} />
+              </header>
+              {error && (
+                <p role="alert" className="p-4 text-sm text-destructive">
+                  {String(error)}
+                </p>
+              )}
+              {messages.data?.length === 0 && (
+                <p className="m-auto max-w-full p-4 text-center text-sm break-words text-muted-foreground">
+                  {search
+                    ? `No messages in ${mailboxName} match "${search}".`
+                    : "No messages yet."}
+                </p>
+              )}
+              {!!messages.data?.length && (
+                <MessageList
+                  key={listKey}
+                  messages={messages.data}
+                  selectedId={selectedId}
+                  onSelect={setSelectedId}
+                  showMailbox={mailboxId === null}
+                />
+              )}
+            </section>
+            <PaneDivider
+              label="Resize messages"
+              width={messagesWidth}
+              onResize={setMessagesWidth}
+              {...MESSAGES}
             />
-          )}
-        </section>
-        <PaneDivider
-          label="Resize messages"
-          width={messagesWidth}
-          onResize={setMessagesWidth}
-          {...MESSAGES}
-        />
-        <main className="flex min-w-0 flex-1 flex-col">
-          <MessagePane
-            id={selectedId}
-            onDelete={(id) => void deleteMessage(id)}
-          />
-        </main>
+            <main className="flex min-w-0 flex-1 flex-col">
+              <MessagePane
+                id={selectedId}
+                onDelete={(id) => void deleteMessage(id)}
+              />
+            </main>
+          </>
+        )}
       </div>
     </div>
+  );
+}
+
+function FirstRun() {
+  return (
+    <main className="min-w-0 flex-1 overflow-y-auto">
+      <div className="mx-auto max-w-lg space-y-6 px-6 py-12">
+        <div className="space-y-1">
+          <h1 className="text-lg font-semibold">Connect your first project</h1>
+          <p className="text-sm text-muted-foreground">
+            Mail that your project sends to Mailwerk appears here. It is never
+            delivered to anyone.
+          </p>
+        </div>
+        <ConnectProject />
+      </div>
+    </main>
   );
 }

@@ -1,0 +1,27 @@
+From: Mailwerk <hello@example.com>
+To: You <you@example.com>
+Subject: Test email from Mailwerk
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="mailwerk-test"
+
+--mailwerk-test
+Content-Type: text/plain; charset=utf-8
+
+Mailwerk is catching mail.
+
+This message went through the same server that your projects use.
+Its username was "Test", so it is in the Test mailbox.
+--mailwerk-test
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html>
+  <body style="margin: 0; padding: 32px; background: #f4f4f5; font-family: -apple-system, sans-serif; color: #18181b">
+    <div style="max-width: 480px; margin: 0 auto; padding: 32px; background: #ffffff; border-radius: 8px">
+      <h1 style="margin: 0 0 16px; font-size: 20px">Mailwerk is catching mail</h1>
+      <p style="margin: 0 0 12px; line-height: 1.5">This message went through the same server that your projects use.</p>
+      <p style="margin: 0; line-height: 1.5">Its username was "Test", so it is in the Test mailbox.</p>
+    </div>
+  </body>
+</html>
+--mailwerk-test--

@@ -181,6 +181,11 @@ async fn change_port(core: State<'_, Core>, port: u16) -> Result<ServerState, St
 }
 
 #[tauri::command]
+async fn send_test_email(core: State<'_, Core>) -> Result<(), String> {
+    core.send_test_email().await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn get_settings(core: State<Core>) -> Result<Settings, String> {
     core.settings().map_err(|e| e.to_string())
 }
@@ -257,6 +262,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![
+            send_test_email,
             get_settings,
             update_settings,
             get_launch_at_login,

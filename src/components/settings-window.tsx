@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ConnectProject } from "@/components/connect-project";
 import { NumberForm } from "@/components/number-form";
 import { PortForm } from "@/components/port-form";
 import { useServerState } from "@/hooks/use-server-state";
@@ -27,6 +28,9 @@ export function SettingsWindow() {
             (server && `Mailwerk is listening on 127.0.0.1:${server.port}.`)}
         </p>
         {server && <PortForm key={server.port} port={server.port} />}
+      </Section>
+      <Section title="Connect a project">
+        <ConnectProject />
       </Section>
       <Section title="Preview">
         <SettingSwitch

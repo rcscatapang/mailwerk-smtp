@@ -8,6 +8,7 @@ mod port_owner;
 mod preview;
 mod smtp;
 mod store;
+mod test_email;
 
 #[cfg(test)]
 mod tests;
@@ -52,6 +53,10 @@ pub enum CoreError {
     InvalidPort,
     #[error("a mailbox must keep at least 1 message")]
     InvalidMessageLimit,
+    #[error("Mailwerk is not listening, so it cannot receive a test email")]
+    NotListening,
+    #[error("could not send the test email: {0}")]
+    TestEmail(io::Error),
 }
 
 /// Receives what happens in the core. Called from the SMTP server's tasks, so
@@ -144,6 +149,14 @@ impl Core {
         old.stop().await;
         self.sink.server_state_changed(&listening);
         Ok(listening)
+    }
+
+    /// Sends an email through the server, to the mailbox "Test".
+    pub async fn send_test_email(&self) -> Result<(), CoreError> {
+        let ServerState::Listening { port } = self.server_state() else {
+            return Err(CoreError::NotListening);
+        };
+        test_email::send(port).await.map_err(CoreError::TestEmail)
     }
 
     pub fn settings(&self) -> Result<Settings, CoreError> {

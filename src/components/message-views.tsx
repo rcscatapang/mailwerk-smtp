@@ -34,8 +34,7 @@ function hasContent(message: Message, view: View): boolean {
 export function MessageViews({ message }: { message: Message }) {
   const [chosen, setChosen] = useState<View>("preview");
   const available = VIEWS.filter((view) => hasContent(message, view.id));
-  const current =
-    available.find((view) => view.id === chosen) ?? available[0];
+  const current = available.find((view) => view.id === chosen) ?? available[0];
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {

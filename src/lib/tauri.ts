@@ -32,6 +32,11 @@ export function onSettingsChanged(
   );
 }
 
+/** Sends an email through the server, to the mailbox "Test". */
+export function sendTestEmail(): Promise<void> {
+  return invoke("send_test_email");
+}
+
 export function getLaunchAtLogin(): Promise<boolean> {
   return invoke<boolean>("get_launch_at_login");
 }

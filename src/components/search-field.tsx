@@ -6,7 +6,11 @@ import { Input } from "@/components/ui/input";
 const TYPING_PAUSE_MS = 150;
 
 /** Focused by Cmd+F. Escape clears it. */
-export function SearchField({ onSearch }: { onSearch: (text: string) => void }) {
+export function SearchField({
+  onSearch,
+}: {
+  onSearch: (text: string) => void;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
 

@@ -20,7 +20,7 @@ A macOS menubar app that catches email from local development. Your app sends to
 - A menubar menu with the server state and the unread count. Mailwerk keeps catching mail with its window closed, and its Dock icon shows only while a window is open.
 - A Settings window for the port and for launching at login. A login launch opens no window.
 
-To send mail from a Laravel project, set these lines in its `.env`:
+To connect a Laravel project, set these lines in its `.env`. The empty window and Settings show them with your port and project name, and can send a test email:
 
 ```sh
 MAIL_MAILER=smtp
