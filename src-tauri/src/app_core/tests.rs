@@ -374,7 +374,8 @@ async fn closes_an_idle_connection_after_five_minutes() {
     client.0.read_to_string(&mut rest).await.unwrap();
 
     assert!(rest.starts_with("421"), "{rest:?}");
-    assert_eq!(start.elapsed().as_secs(), 5 * 60);
+    // The server started waiting a few real milliseconds before `start`.
+    assert_eq!(start.elapsed().as_secs_f64().round(), 5.0 * 60.0);
 }
 
 #[tokio::test]
