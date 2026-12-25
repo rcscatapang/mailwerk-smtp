@@ -25,6 +25,11 @@ pub fn show_settings(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+pub fn is_main_focused(app: &AppHandle) -> bool {
+    let window = app.get_webview_window(MAIN);
+    window.is_some_and(|window| window.is_focused().unwrap_or(false))
+}
+
 fn bring_to_front(window: &WebviewWindow) {
     let _ = window.show();
     let _ = window.unminimize();

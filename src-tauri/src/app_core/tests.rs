@@ -17,7 +17,7 @@ use tokio::{
 };
 
 use super::{
-    smtp::MAX_MESSAGE_SIZE, Core, CoreError, EventSink, Message, MessageSummary, Resource,
+    smtp::MAX_MESSAGE_SIZE, Core, CoreError, EventSink, Message, MessageSummary, Place, Resource,
     ServerState, Settings,
 };
 
@@ -942,4 +942,52 @@ async fn lowering_the_limit_deletes_the_oldest_mail() {
 
     harness.set_message_limit(10).unwrap();
     assert_eq!(harness.changes(), 1, "raising the limit deletes nothing");
+}
+
+#[tokio::test]
+async fn muting_lasts_until_the_mailbox_is_deleted() {
+    let harness = Harness::start().await;
+    harness.fill(&["shop", "blog"]).await;
+    let muted = |harness: &Harness| {
+        let mailboxes = harness.core.list_mailboxes().unwrap();
+        let names = mailboxes.into_iter().filter(|m| m.muted).map(|m| m.name);
+        names.collect::<Vec<_>>()
+    };
+
+    let shop = harness.mailbox_id("shop");
+    harness.core.set_muted(shop, true).unwrap();
+    harness.core.set_muted(shop, true).unwrap();
+    assert_eq!(harness.changes(), 1);
+
+    let harness = harness.restart().await;
+    assert_eq!(muted(&harness), ["shop"]);
+
+    harness.core.delete_mailbox(shop).unwrap();
+    harness.fill(&["shop"]).await;
+    assert_eq!(muted(&harness), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn finds_what_is_left_of_a_message() {
+    let harness = Harness::start().await;
+    harness.fill(&["blog", "shop"]).await;
+    let message = harness.recorder.messages.lock().unwrap()[1].clone();
+    let (message_id, mailbox_id) = (message.id, message.mailbox_id);
+    let find = || harness.core.find_place(message_id, mailbox_id).unwrap();
+
+    let place = Place {
+        mailbox_id: Some(mailbox_id),
+        message_id: Some(message_id),
+    };
+    assert_eq!(find(), place);
+
+    harness.core.delete_message(message_id).unwrap();
+    let place = Place {
+        mailbox_id: Some(mailbox_id),
+        message_id: None,
+    };
+    assert_eq!(find(), place);
+
+    harness.core.delete_mailbox(mailbox_id).unwrap();
+    assert_eq!(find(), Place::default());
 }

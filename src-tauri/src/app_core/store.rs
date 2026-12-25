@@ -72,6 +72,9 @@ const MIGRATIONS: &[&str] = &[
       DELETE FROM message_search WHERE rowid = old.id;
     END;
     ",
+    "
+    ALTER TABLE mailboxes ADD COLUMN muted INTEGER NOT NULL DEFAULT 0;
+    ",
 ];
 
 const SELECT_SUMMARY: &str = "
@@ -96,6 +99,8 @@ pub struct Settings {
     pub remote_content: bool,
     /// How many messages each mailbox keeps. At least 1.
     pub message_limit: u32,
+    /// Whether new mail shows a notification.
+    pub notifications: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -104,6 +109,16 @@ pub struct Mailbox {
     pub id: i64,
     pub name: String,
     pub unread: u32,
+    /// New mail in a muted mailbox shows no notification.
+    pub muted: bool,
+}
+
+/// What to show: a message in its mailbox, a mailbox, or All mail.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Place {
+    pub mailbox_id: Option<i64>,
+    pub message_id: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -207,7 +222,8 @@ impl Store {
         let mut statement = conn.prepare(
             "SELECT id, name,
                     (SELECT COUNT(*) FROM messages
-                     WHERE mailbox_id = mailboxes.id AND is_read = 0)
+                     WHERE mailbox_id = mailboxes.id AND is_read = 0),
+                    muted
              FROM mailboxes
              ORDER BY name_key",
         )?;
@@ -217,6 +233,7 @@ impl Store {
                     id: row.get(0)?,
                     name: row.get(1)?,
                     unread: row.get(2)?,
+                    muted: row.get(3)?,
                 })
             })?
             .collect::<Result<_, _>>()?;
@@ -253,6 +270,31 @@ impl Store {
             [mailbox_id],
         )?;
         Ok(changed > 0)
+    }
+
+    /// Returns whether this changed the mailbox.
+    pub fn set_muted(&self, id: i64, muted: bool) -> Result<bool, CoreError> {
+        let changed = self.conn().execute(
+            "UPDATE mailboxes SET muted = ?2 WHERE id = ?1 AND muted <> ?2",
+            params![id, muted],
+        )?;
+        Ok(changed > 0)
+    }
+
+    /// The message if it still exists, else its mailbox, else All mail.
+    pub fn find_place(&self, message_id: i64, mailbox_id: i64) -> Result<Place, CoreError> {
+        let place = self.conn().query_row(
+            "SELECT (SELECT id FROM mailboxes WHERE id = ?2),
+                    (SELECT id FROM messages WHERE id = ?1)",
+            [message_id, mailbox_id],
+            |row| {
+                Ok(Place {
+                    mailbox_id: row.get(0)?,
+                    message_id: row.get(1)?,
+                })
+            },
+        )?;
+        Ok(place)
     }
 
     /// Returns whether the message existed.
@@ -397,6 +439,7 @@ impl Store {
         Ok(Settings {
             remote_content: setting(&conn, "remote_content")?.unwrap_or(true),
             message_limit: message_limit(&conn)?,
+            notifications: setting(&conn, "notifications")?.unwrap_or(true),
         })
     }
 
@@ -407,6 +450,7 @@ impl Store {
         let tx = conn.transaction()?;
         save_setting(&tx, "remote_content", settings.remote_content)?;
         save_setting(&tx, "message_limit", settings.message_limit)?;
+        save_setting(&tx, "notifications", settings.notifications)?;
         let mailbox_ids: Vec<i64> = tx
             .prepare("SELECT id FROM mailboxes")?
             .query_map([], |row| row.get(0))?

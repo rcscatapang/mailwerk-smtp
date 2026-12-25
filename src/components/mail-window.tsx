@@ -19,6 +19,7 @@ import {
   markRead,
   onMessagesChanged,
   onMessageStored,
+  onShowMail,
   openSettings,
 } from "@/lib/tauri";
 
@@ -56,6 +57,8 @@ export function MailWindow() {
     isMailboxId,
   );
   const [search, setSearch] = useState("");
+  /** A new key empties the search field. */
+  const [searchKey, setSearchKey] = useState(0);
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
   const mailboxes = useQuery({
@@ -78,6 +81,19 @@ export function MailWindow() {
   }, [queryClient]);
   useTauriEvent(useCallback(() => onMessageStored(refresh), [refresh]));
   useTauriEvent(useCallback(() => onMessagesChanged(refresh), [refresh]));
+
+  useTauriEvent(
+    useCallback(
+      () =>
+        onShowMail(({ mailboxId, messageId }) => {
+          setMailboxId(mailboxId);
+          setSelectedId(messageId);
+          setSearch("");
+          setSearchKey((key) => key + 1);
+        }),
+      [setMailboxId],
+    ),
+  );
 
   useEffect(() => {
     if (selectedId === null) return;
@@ -209,7 +225,7 @@ export function MailWindow() {
               </Button>
             )}
             </div>
-            <SearchField onSearch={setSearch} />
+            <SearchField key={searchKey} onSearch={setSearch} />
           </header>
           {error && (
             <p role="alert" className="p-4 text-sm text-destructive">

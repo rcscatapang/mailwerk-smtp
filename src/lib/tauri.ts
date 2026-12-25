@@ -11,6 +11,8 @@ export interface Settings {
   remoteContent: boolean;
   /** How many messages each mailbox keeps. */
   messageLimit: number;
+  /** Whether new mail shows a notification. */
+  notifications: boolean;
 }
 
 export function getSettings(): Promise<Settings> {
@@ -46,6 +48,25 @@ export interface Mailbox {
   id: number;
   name: string;
   unread: number;
+  /** New mail in a muted mailbox shows no notification. */
+  muted: boolean;
+}
+
+/** What to show: a message in its mailbox, a mailbox, or All mail. */
+export interface Place {
+  mailboxId: number | null;
+  messageId: number | null;
+}
+
+/** The user clicked a notification. */
+export function onShowMail(
+  handler: (place: Place) => void,
+): Promise<UnlistenFn> {
+  return listen<Place>("show-mail", (event) => handler(event.payload));
+}
+
+export function setMuted(mailboxId: number, muted: boolean): Promise<void> {
+  return invoke("set_muted", { mailboxId, muted });
 }
 
 export interface MessageSummary {
@@ -103,7 +124,7 @@ export function deleteMailbox(id: number): Promise<void> {
   return invoke("delete_mailbox", { id });
 }
 
-/** Messages were changed or removed. New mail has its own event. */
+/** Mailboxes or messages were changed or removed. New mail has its own event. */
 export function onMessagesChanged(handler: () => void): Promise<UnlistenFn> {
   return listen("messages-changed", handler);
 }

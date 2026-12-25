@@ -30,7 +30,7 @@ use tokio::{
 pub use mime::Header;
 pub use preview::{Resource, SCHEME as PREVIEW_SCHEME};
 use store::Store;
-pub use store::{Mailbox, Message, MessageSummary, Settings};
+pub use store::{Mailbox, Message, MessageSummary, Place, Settings};
 
 pub const DEFAULT_PORT: u16 = 2525;
 
@@ -58,7 +58,7 @@ pub enum CoreError {
 /// implementations must return quickly.
 pub trait EventSink: Send + Sync + 'static {
     fn message_stored(&self, message: &MessageSummary);
-    /// Messages were changed or removed.
+    /// Mailboxes or messages were changed or removed.
     fn messages_changed(&self);
     fn server_state_changed(&self, state: &ServerState);
     fn settings_changed(&self, settings: &Settings);
@@ -219,6 +219,17 @@ impl Core {
         let changed = self.store.mark_all_read(mailbox_id)?;
         self.report_change(changed);
         Ok(())
+    }
+
+    pub fn set_muted(&self, mailbox_id: i64, muted: bool) -> Result<(), CoreError> {
+        let changed = self.store.set_muted(mailbox_id, muted)?;
+        self.report_change(changed);
+        Ok(())
+    }
+
+    /// What to show for a message that may have been deleted since.
+    pub fn find_place(&self, message_id: i64, mailbox_id: i64) -> Result<Place, CoreError> {
+        self.store.find_place(message_id, mailbox_id)
     }
 
     pub fn delete_message(&self, id: i64) -> Result<(), CoreError> {

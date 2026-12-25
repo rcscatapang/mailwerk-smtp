@@ -29,7 +29,18 @@ export function SettingsWindow() {
         {server && <PortForm key={server.port} port={server.port} />}
       </Section>
       <Section title="Preview">
-        <RemoteContent />
+        <SettingSwitch
+          name="remoteContent"
+          label="Load remote images and fonts"
+          hint="Turn this off to preview mail without any network request."
+        />
+      </Section>
+      <Section title="Notifications">
+        <SettingSwitch
+          name="notifications"
+          label="Notify when mail arrives"
+          hint="To mute one mailbox, right-click it in the main window."
+        />
       </Section>
       <Section title="Storage">
         <MessageLimit />
@@ -50,21 +61,26 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function RemoteContent() {
+interface SettingSwitchProps {
+  name: "notifications" | "remoteContent";
+  label: string;
+  hint?: string;
+}
+
+function SettingSwitch({ name, label, hint }: SettingSwitchProps) {
   const settings = useSettings();
   const change = useMutation({ mutationFn: updateSettings });
-  const error = change.error ?? settings.error;
 
   return (
     <CheckboxSetting
-      label="Load remote images and fonts"
-      hint="Turn this off to preview mail without any network request."
-      checked={settings.data?.remoteContent}
+      label={label}
+      hint={hint}
+      checked={settings.data?.[name]}
       disabled={change.isPending}
-      onChange={(remoteContent) =>
-        settings.data && change.mutate({ ...settings.data, remoteContent })
+      onChange={(value) =>
+        settings.data && change.mutate({ ...settings.data, [name]: value })
       }
-      error={error}
+      error={change.error ?? settings.error}
     />
   );
 }

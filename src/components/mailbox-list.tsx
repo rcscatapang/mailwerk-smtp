@@ -1,4 +1,4 @@
-import { Inbox, Mails } from "lucide-react";
+import { BellOff, Inbox, Mails } from "lucide-react";
 import type { Mailbox } from "@/lib/tauri";
 import { cn } from "@/lib/utils";
 
@@ -18,7 +18,7 @@ export function MailboxList({
 }: MailboxListProps) {
   const allUnread = mailboxes.reduce((sum, { unread }) => sum + unread, 0);
   const rows = [
-    { id: null, name: "All mail", unread: allUnread },
+    { id: null, name: "All mail", unread: allUnread, muted: false },
     ...mailboxes,
   ];
 
@@ -50,6 +50,15 @@ export function MailboxList({
                 <span className="truncate" title={row.name}>
                   {row.name}
                 </span>
+                {row.muted && (
+                  <>
+                    <BellOff
+                      aria-hidden
+                      className="size-3 shrink-0 text-muted-foreground"
+                    />
+                    <span className="sr-only">Muted</span>
+                  </>
+                )}
                 {row.unread > 0 && (
                   <span className="ml-auto text-xs text-muted-foreground tabular-nums">
                     {row.unread.toLocaleString()}

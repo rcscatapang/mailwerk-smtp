@@ -33,6 +33,7 @@ base64 = "0.22"
 chrono = "0.4"
 thiserror = "2"
 tauri-plugin-dialog = "2"
+tauri-plugin-notification = "2.8.1"
 
 [dev-dependencies]
 tempfile = "3"

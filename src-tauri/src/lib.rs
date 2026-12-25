@@ -12,6 +12,7 @@
 
 pub mod app_core;
 mod dialogs;
+mod notifications;
 mod preview;
 mod windows;
 
@@ -25,6 +26,7 @@ use tauri::{
     AppHandle, Emitter, Manager, State, WebviewWindow, WindowEvent, Wry,
 };
 use tauri_plugin_autostart::ManagerExt;
+use tokio::sync::mpsc::UnboundedSender;
 
 use app_core::{
     Core, EventSink, Mailbox, Message, MessageSummary, ServerState, Settings, DEFAULT_PORT,
@@ -37,20 +39,25 @@ const SETTINGS_EVENT: &str = "settings-changed";
 
 const SETTINGS_MENU_ID: &str = "settings";
 
-/// Forwards core events to the window.
-struct WindowEvents(AppHandle);
+/// Forwards core events to the windows, and new mail to the notifications.
+struct AppEvents {
+    app: AppHandle,
+    arrivals: UnboundedSender<MessageSummary>,
+}
 
-impl WindowEvents {
+impl AppEvents {
     fn emit(&self, event: &str, payload: impl Serialize + Clone) {
-        if let Err(error) = self.0.emit(event, payload) {
+        if let Err(error) = self.app.emit(event, payload) {
             eprintln!("could not send {event} to the window: {error}");
         }
     }
 }
 
-impl EventSink for WindowEvents {
+impl EventSink for AppEvents {
     fn message_stored(&self, message: &MessageSummary) {
         self.emit(MESSAGE_STORED_EVENT, message);
+        // Fails only while the app quits.
+        let _ = self.arrivals.send(message.clone());
     }
 
     fn messages_changed(&self) {
@@ -99,6 +106,11 @@ fn mark_read(core: State<Core>, id: i64) -> Result<(), String> {
 #[tauri::command]
 fn mark_all_read(core: State<Core>, mailbox_id: Option<i64>) -> Result<(), String> {
     core.mark_all_read(mailbox_id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn set_muted(core: State<Core>, mailbox_id: i64, muted: bool) -> Result<(), String> {
+    core.set_muted(mailbox_id, muted).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -232,6 +244,7 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .plugin(preview::plugin())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![
             get_settings,
             update_settings,
@@ -244,6 +257,7 @@ pub fn run() {
             get_raw_source,
             mark_read,
             mark_all_read,
+            set_muted,
             delete_message,
             clear_mailbox,
             delete_mailbox,
@@ -259,10 +273,14 @@ pub fn run() {
             }
         })
         .setup(|app| {
+            let events = AppEvents {
+                app: app.handle().clone(),
+                arrivals: notifications::start(app.handle())?,
+            };
             let core = tauri::async_runtime::block_on(Core::start(
                 &app.path().app_data_dir()?,
                 DEFAULT_PORT,
-                Arc::new(WindowEvents(app.handle().clone())),
+                Arc::new(events),
             ))?;
             app.manage(core);
 
