@@ -17,6 +17,7 @@ use std::sync::Arc;
 
 use serde::Serialize;
 use tauri::{
+    ipc::Response,
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::TrayIconBuilder,
     AppHandle, Emitter, Manager, State, WindowEvent, Wry,
@@ -75,6 +76,13 @@ fn get_server_state(core: State<Core>) -> ServerState {
     core.server_state()
 }
 
+/// Sends plain bytes, because a large message is slow to send as JSON.
+#[tauri::command(async)]
+fn get_raw_source(core: State<Core>, id: i64) -> Result<Response, String> {
+    let raw = core.raw_source(id).map_err(|e| e.to_string())?;
+    Ok(Response::new(raw.unwrap_or_default()))
+}
+
 /// Also retries a port that was taken, when given the same one.
 #[tauri::command]
 async fn change_port(core: State<'_, Core>, port: u16) -> Result<ServerState, String> {
@@ -128,6 +136,7 @@ pub fn run() {
             list_mailboxes,
             list_messages,
             open_message,
+            get_raw_source,
             get_server_state,
             change_port
         ])

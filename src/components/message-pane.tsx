@@ -1,5 +1,8 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { formatFullTime, subjectText } from "@/lib/format";
+import { MessageViews } from "@/components/message-views";
+import { Button } from "@/components/ui/button";
+import { formatFullTime, formatSize, subjectText } from "@/lib/format";
 import { openMessage, type Message } from "@/lib/tauri";
 
 export function MessagePane({ id }: { id: number | null }) {
@@ -27,30 +30,75 @@ export function MessagePane({ id }: { id: number | null }) {
   return (
     <>
       <MessageHeader message={message.data} />
-      <pre className="min-h-0 flex-1 overflow-auto p-4 font-mono text-xs whitespace-pre-wrap select-text">
-        {message.data.text ?? "This message has no text."}
-      </pre>
+      <MessageViews message={message.data} />
     </>
   );
 }
 
 function MessageHeader({ message }: { message: Message }) {
+  const [showDetails, setShowDetails] = useState(false);
+
   return (
-    <header className="space-y-0.5 border-b px-4 py-2.5">
-      <h1
-        className="truncate text-base font-semibold select-text"
-        title={subjectText(message.subject)}
-      >
-        {subjectText(message.subject)}
-      </h1>
-      <div className="flex flex-wrap justify-between gap-x-4 text-xs text-muted-foreground">
-        <p className="min-w-0 grow basis-48 truncate select-text">
-          {message.sender || "(no sender)"} to {message.recipients.join(", ")}
-        </p>
-        <time dateTime={message.receivedAt} className="shrink-0">
-          {formatFullTime(message.receivedAt)}
-        </time>
+    <header className="border-b px-4 py-2.5">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <h1
+            className="truncate text-base font-semibold select-text"
+            title={subjectText(message.subject)}
+          >
+            {subjectText(message.subject)}
+          </h1>
+          <div className="flex flex-wrap justify-between gap-x-4 text-xs text-muted-foreground">
+            <p className="min-w-0 grow basis-48 truncate select-text">
+              {message.sender || "(no sender)"} to{" "}
+              {message.recipients.join(", ")}
+            </p>
+            <time dateTime={message.receivedAt} className="shrink-0">
+              {formatFullTime(message.receivedAt)}
+            </time>
+          </div>
+        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-expanded={showDetails}
+          onClick={() => setShowDetails(!showDetails)}
+        >
+          Details
+        </Button>
       </div>
+      {showDetails && <Details message={message} />}
     </header>
+  );
+}
+
+function Details({ message }: { message: Message }) {
+  return (
+    <dl className="mt-2 grid max-h-48 grid-cols-[max-content_1fr] gap-x-4 gap-y-1 overflow-y-auto text-xs break-words select-text [&_dd]:min-w-0 [&_dt]:text-muted-foreground">
+      <dt>Sent from</dt>
+      <dd>{message.envelopeFrom || "(empty)"}</dd>
+      <dt>Delivered to</dt>
+      <dd>
+        <ul>
+          {message.recipients.map((recipient, index) => (
+            <li key={index}>
+              {recipient}
+              {message.hiddenRecipients.includes(recipient) && (
+                <span className="text-muted-foreground">
+                  {" "}
+                  (Bcc: not in the To or Cc header)
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </dd>
+      <dt>Message-ID</dt>
+      <dd>{message.messageId ?? "(none)"}</dd>
+      <dt>Size</dt>
+      <dd>{formatSize(message.size)}</dd>
+      <dt>Mailbox</dt>
+      <dd>{message.mailbox}</dd>
+    </dl>
   );
 }

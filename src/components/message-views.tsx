@@ -1,0 +1,130 @@
+import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { CopyButton } from "@/components/copy-button";
+import { SourceText } from "@/components/source-text";
+import { getRawSource, type Header, type Message } from "@/lib/tauri";
+import { cn } from "@/lib/utils";
+
+type View = "text" | "html" | "headers" | "raw";
+
+const VIEWS: { id: View; label: string; shortcut: string }[] = [
+  { id: "text", label: "Text", shortcut: "2" },
+  { id: "html", label: "HTML", shortcut: "3" },
+  { id: "headers", label: "Headers", shortcut: "4" },
+  { id: "raw", label: "Raw", shortcut: "5" },
+];
+
+function hasContent(message: Message, view: View): boolean {
+  switch (view) {
+    case "text":
+      return message.text !== null;
+    case "html":
+      return message.html !== null;
+    case "headers":
+      return message.headers.length > 0;
+    case "raw":
+      return true;
+  }
+}
+
+/** The chosen view stays chosen for messages that do not have it. */
+export function MessageViews({ message }: { message: Message }) {
+  const [chosen, setChosen] = useState<View>("text");
+  const available = VIEWS.filter((view) => hasContent(message, view.id));
+  const current =
+    available.find((view) => view.id === chosen) ?? available[0];
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (!event.metaKey || event.shiftKey || event.altKey) return;
+      const view = VIEWS.find((view) => view.shortcut === event.key);
+      if (!view || !hasContent(message, view.id)) return;
+      event.preventDefault();
+      setChosen(view.id);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [message]);
+
+  return (
+    <>
+      <div
+        role="group"
+        aria-label="View"
+        className="flex gap-1 overflow-x-auto border-b px-3 py-1.5"
+      >
+        {VIEWS.map((view) => (
+          <button
+            key={view.id}
+            type="button"
+            aria-pressed={view === current}
+            disabled={!available.includes(view)}
+            title={`${view.label} (⌘${view.shortcut})`}
+            onClick={() => setChosen(view.id)}
+            className={cn(
+              "rounded-md px-2.5 py-1 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40",
+              view === current && "bg-accent font-medium",
+            )}
+          >
+            {view.label}
+          </button>
+        ))}
+      </div>
+      <ViewContent
+        key={`${message.id}-${current?.id}`}
+        message={message}
+        view={current?.id ?? "raw"}
+      />
+    </>
+  );
+}
+
+function ViewContent({ message, view }: { message: Message; view: View }) {
+  switch (view) {
+    case "text":
+      return <SourceText label="Text" text={message.text ?? ""} />;
+    case "html":
+      return <SourceText label="HTML source" text={message.html ?? ""} />;
+    case "headers":
+      return <Headers headers={message.headers} />;
+    case "raw":
+      return <RawSource id={message.id} />;
+  }
+}
+
+function Headers({ headers }: { headers: Header[] }) {
+  const text = headers.map((h) => `${h.name}: ${h.value}`).join("\n");
+
+  return (
+    <div className="relative min-h-0 flex-1 overflow-auto">
+      <CopyButton text={text} className="absolute top-2 right-4" />
+      <dl className="grid grid-cols-[minmax(6rem,max-content)_1fr] gap-x-4 gap-y-1.5 p-4 pr-24 text-xs select-text">
+        {headers.map((header, index) => (
+          <div key={index} className="contents">
+            <dt className="text-muted-foreground">{header.name}</dt>
+            <dd className="min-w-0 font-mono break-words">{header.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+function RawSource({ id }: { id: number }) {
+  const raw = useQuery({
+    queryKey: ["raw-source", id],
+    queryFn: () => getRawSource(id),
+    // Raw sources can be large, so do not keep ones that are not on screen.
+    gcTime: 0,
+  });
+
+  if (raw.isError) {
+    return (
+      <p role="alert" className="p-4 text-sm text-destructive">
+        {String(raw.error)}
+      </p>
+    );
+  }
+  if (raw.data === undefined) return null;
+  return <SourceText label="Raw source" text={raw.data} />;
+}

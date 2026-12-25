@@ -508,3 +508,77 @@ async fn lists_mailboxes_by_name_and_their_own_messages() {
     assert_eq!(subjects(Some(mailboxes[1].id)), ["Three", "One"]);
     assert_eq!(subjects(None), ["Three", "Two", "One"]);
 }
+
+#[tokio::test]
+async fn decodes_text_and_html_in_any_charset() {
+    let harness = Harness::start().await;
+    let mut client = Client::connect(harness.port).await;
+    let sent = "Content-Type: multipart/alternative; boundary=b\r\n\r\n\
+                --b\r\nContent-Type: text/plain; charset=iso-8859-1\r\n\
+                Content-Transfer-Encoding: quoted-printable\r\n\r\nCaf=E9 =\r\nbar\r\n\
+                --b\r\nContent-Type: text/html; charset=gb18030\r\n\
+                Content-Transfer-Encoding: base64\r\n\r\nPHA+xOO6wzwvcD4=\r\n--b--\r\n";
+
+    client.send(&["a@example.test"], sent).await;
+
+    let message = harness.newest();
+    assert_eq!(message.text.as_deref(), Some("Café bar"));
+    assert_eq!(message.html.as_deref(), Some("<p>你好</p>"));
+    assert_eq!(message.size, sent.len());
+}
+
+#[tokio::test]
+async fn offers_only_the_bodies_the_app_sent() {
+    let harness = Harness::start().await;
+    let mut client = Client::connect(harness.port).await;
+
+    let html = "Content-Type: text/html\r\n\r\n<p>Hi</p>\r\n";
+    client.send(&["a@example.test"], html).await;
+    let message = harness.newest();
+    assert_eq!(message.text, None);
+    assert_eq!(message.html.as_deref(), Some("<p>Hi</p>\r\n"));
+
+    client.send(&["a@example.test"], HELLO).await;
+    let message = harness.newest();
+    assert_eq!(message.text.as_deref(), Some("Hi\r\n"));
+    assert_eq!(message.html, None);
+}
+
+#[tokio::test]
+async fn lists_every_header_in_order() {
+    let harness = Harness::start().await;
+    let mut client = Client::connect(harness.port).await;
+    let sent = "X-Tag: one\r\nMessage-ID: <1@example.test>\r\nx-tag: two\r\n\
+                Subject: A long\r\n subject\r\n\r\nHi\r\n";
+
+    client.send(&["a@example.test"], sent).await;
+
+    let message = harness.newest();
+    let headers: Vec<_> = message
+        .headers
+        .iter()
+        .map(|header| (header.name.as_str(), header.value.as_str()))
+        .collect();
+    let expected = [
+        ("X-Tag", "one"),
+        ("Message-ID", "<1@example.test>"),
+        ("x-tag", "two"),
+        ("Subject", "A long subject"),
+    ];
+    assert_eq!(headers, expected);
+    assert_eq!(message.message_id.as_deref(), Some("1@example.test"));
+}
+
+#[tokio::test]
+async fn marks_recipients_the_headers_do_not_name() {
+    let harness = Harness::start().await;
+    let mut client = Client::connect(harness.port).await;
+    let sent = "To: Ann <Ann@Example.test>\r\nCc: bob@example.test\r\n\r\nHi\r\n";
+
+    let recipients = ["ann@example.test", "bob@example.test", "cy@example.test"];
+    client.send(&recipients, sent).await;
+
+    let message = harness.newest();
+    assert_eq!(message.summary.recipients, recipients);
+    assert_eq!(message.hidden_recipients, ["cy@example.test"]);
+}

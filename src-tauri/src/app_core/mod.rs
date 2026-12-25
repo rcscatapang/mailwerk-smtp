@@ -3,6 +3,7 @@
 //! Nothing in here knows about Tauri. The shell passes in an [`EventSink`] and
 //! calls the methods on [`Core`].
 
+mod mime;
 mod port_owner;
 mod smtp;
 mod store;
@@ -25,6 +26,7 @@ use tokio::{
     time::timeout,
 };
 
+pub use mime::Header;
 use store::Store;
 pub use store::{Mailbox, Message, MessageSummary};
 

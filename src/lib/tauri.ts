@@ -35,13 +35,29 @@ export interface MessageSummary {
 
 export interface Message extends MessageSummary {
   envelopeFrom: string;
+  /** Recipients that the To and Cc headers do not name, such as Bcc. */
+  hiddenRecipients: string[];
+  messageId: string | null;
+  size: number;
   text: string | null;
+  html: string | null;
+  headers: Header[];
+}
+
+export interface Header {
+  name: string;
+  value: string;
 }
 
 export type ServerState =
   | { status: "listening"; port: number }
   | { status: "portTaken"; port: number; app: string | null }
   | { status: "failed"; port: number; reason: string };
+
+export async function getRawSource(id: number): Promise<string> {
+  const bytes = await invoke<ArrayBuffer>("get_raw_source", { id });
+  return new TextDecoder().decode(bytes);
+}
 
 export function listMailboxes(): Promise<Mailbox[]> {
   return invoke<Mailbox[]>("list_mailboxes");

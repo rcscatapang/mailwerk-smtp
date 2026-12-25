@@ -1,13 +1,11 @@
 //! SQLite store, the only place that touches `mail.db`.
 
 use std::{
-    borrow::Cow,
     path::Path,
     sync::{Mutex, MutexGuard, PoisonError},
 };
 
 use chrono::{SecondsFormat, Utc};
-use mail_parser::MessageParser;
 use rusqlite::{
     params,
     types::{FromSql, ToSql},
@@ -15,7 +13,10 @@ use rusqlite::{
 };
 use serde::Serialize;
 
-use super::CoreError;
+use super::{
+    mime::{Content, Header, ListFields},
+    CoreError,
+};
 
 /// The mailbox for mail sent without a username.
 const UNSORTED: &str = "Unsorted";
@@ -97,7 +98,13 @@ pub struct Message {
     #[serde(flatten)]
     pub summary: MessageSummary,
     pub envelope_from: String,
+    /// Recipients that the To and Cc headers do not name, such as Bcc.
+    pub hidden_recipients: Vec<String>,
+    pub message_id: Option<String>,
+    pub size: usize,
     pub text: Option<String>,
+    pub html: Option<String>,
+    pub headers: Vec<Header>,
 }
 
 pub struct Store {
@@ -116,7 +123,11 @@ impl Store {
 
     /// Commits the message and creates its mailbox if this is the first one.
     pub fn add(&self, message: &ReceivedMessage) -> Result<MessageSummary, CoreError> {
-        let headers = ListHeaders::parse(message);
+        let fields = ListFields::parse(&message.raw);
+        let sender = fields
+            .sender
+            .unwrap_or_else(|| message.envelope_from.clone());
+        let subject = fields.subject;
         let mailbox = mailbox_name(message.username.as_deref());
         let received_at = Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
 
@@ -133,8 +144,8 @@ impl Store {
                 message.raw.len() as i64,
                 message.envelope_from,
                 message.envelope_to.join("\n"),
-                headers.sender,
-                headers.subject,
+                sender,
+                subject,
             ],
         )?;
         let id = tx.last_insert_rowid();
@@ -148,9 +159,9 @@ impl Store {
             id,
             mailbox_id,
             mailbox,
-            sender: headers.sender,
+            sender,
             recipients: message.envelope_to.clone(),
-            subject: headers.subject,
+            subject,
             received_at,
         })
     }
@@ -204,13 +215,22 @@ impl Store {
         )?;
         drop(conn);
 
-        let text = MessageParser::new()
-            .parse(&raw)
-            .and_then(|parsed| parsed.body_text(0).map(Cow::into_owned));
+        let content = Content::parse(&raw);
+        let is_named = |recipient: &String| {
+            let mut named = content.named_recipients.iter();
+            named.any(|name| name.eq_ignore_ascii_case(recipient))
+        };
+        let recipients = summary.recipients.iter();
+        let hidden_recipients = recipients.filter(|r| !is_named(r)).cloned().collect();
         Ok(Some(Message {
             summary,
             envelope_from,
-            text,
+            hidden_recipients,
+            message_id: content.message_id,
+            size: raw.len(),
+            text: content.text,
+            html: content.html,
+            headers: content.headers,
         }))
     }
 
@@ -248,32 +268,6 @@ impl Store {
     /// so the connection stays usable after a poisoned lock.
     fn conn(&self) -> MutexGuard<'_, Connection> {
         self.conn.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-}
-
-/// The header fields shown in the message list.
-struct ListHeaders {
-    sender: String,
-    subject: Option<String>,
-}
-
-impl ListHeaders {
-    fn parse(message: &ReceivedMessage) -> Self {
-        let parsed = MessageParser::new().parse(&message.raw);
-        let from = parsed
-            .as_ref()
-            .and_then(|parsed| parsed.from())
-            .and_then(|from| from.first());
-        let sender = match from.map(|from| (from.name(), from.address())) {
-            Some((Some(name), Some(address))) => format!("{name} <{address}>"),
-            Some((Some(only), None) | (None, Some(only))) => only.to_owned(),
-            Some((None, None)) | None => message.envelope_from.clone(),
-        };
-        let subject = parsed
-            .as_ref()
-            .and_then(|parsed| parsed.subject())
-            .map(str::to_owned);
-        Self { sender, subject }
     }
 }
 

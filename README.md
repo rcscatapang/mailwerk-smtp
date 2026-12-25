@@ -9,6 +9,7 @@ A macOS menubar app that catches email from local development. Your app sends to
 - An SMTP server on `127.0.0.1:2525`. It accepts any username and password. Messages can be up to 25 MB.
 - One mailbox per project. The SMTP username names it, ignoring case, and the first message creates it. Mail sent without a username goes to "Unsorted".
 - One window with your mailboxes, the message list, and the open message. New mail appears at once, and the up and down arrows move through messages.
+- Text, HTML source, header, and raw source views, each with a copy button. "Details" shows every recipient, including Bcc.
 - Messages are kept after a restart.
 - A Settings window for the port and for launching at login.
 
@@ -26,7 +27,7 @@ If port 2525 is already in use, the window names the app that holds it and lets 
 
 ## Planned for the first release
 
-- HTML, text, header, and raw source views, plus attachments.
+- A rendered HTML preview, and attachments.
 - A native notification when a message arrives.
 
 ## Design rules

@@ -22,3 +22,9 @@ export function formatShortTime(iso: string): string {
 export function subjectText(subject: string | null): string {
   return subject?.trim() || "(no subject)";
 }
+
+export function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} bytes`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
