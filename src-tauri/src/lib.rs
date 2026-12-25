@@ -11,6 +11,7 @@
 //     an explicit `app.exit(..)` from the tray passes through.
 
 pub mod app_core;
+mod preview;
 mod windows;
 
 use std::sync::Arc;
@@ -24,10 +25,13 @@ use tauri::{
 };
 use tauri_plugin_autostart::ManagerExt;
 
-use app_core::{Core, EventSink, Mailbox, Message, MessageSummary, ServerState, DEFAULT_PORT};
+use app_core::{
+    Core, EventSink, Mailbox, Message, MessageSummary, ServerState, Settings, DEFAULT_PORT,
+};
 
 const MESSAGE_STORED_EVENT: &str = "message-stored";
 const SERVER_STATE_EVENT: &str = "server-state-changed";
+const SETTINGS_EVENT: &str = "settings-changed";
 
 const SETTINGS_MENU_ID: &str = "settings";
 
@@ -49,6 +53,10 @@ impl EventSink for WindowEvents {
 
     fn server_state_changed(&self, state: &ServerState) {
         self.emit(SERVER_STATE_EVENT, state);
+    }
+
+    fn settings_changed(&self, settings: &Settings) {
+        self.emit(SETTINGS_EVENT, settings);
     }
 }
 
@@ -87,6 +95,16 @@ fn get_raw_source(core: State<Core>, id: i64) -> Result<Response, String> {
 #[tauri::command]
 async fn change_port(core: State<'_, Core>, port: u16) -> Result<ServerState, String> {
     core.change_port(port).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn get_settings(core: State<Core>) -> Result<Settings, String> {
+    core.settings().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn update_settings(core: State<Core>, settings: Settings) -> Result<(), String> {
+    core.update_settings(&settings).map_err(|e| e.to_string())
 }
 
 /// macOS keeps the login item, so its state is always read from there.
@@ -129,7 +147,10 @@ fn app_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_autostart::Builder::new().build())
+        .plugin(preview::plugin())
         .invoke_handler(tauri::generate_handler![
+            get_settings,
+            update_settings,
             get_launch_at_login,
             set_launch_at_login,
             open_settings,

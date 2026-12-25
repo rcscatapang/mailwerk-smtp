@@ -5,6 +5,7 @@
 
 mod mime;
 mod port_owner;
+mod preview;
 mod smtp;
 mod store;
 
@@ -27,8 +28,9 @@ use tokio::{
 };
 
 pub use mime::Header;
+pub use preview::{Resource, SCHEME as PREVIEW_SCHEME};
 use store::Store;
-pub use store::{Mailbox, Message, MessageSummary};
+pub use store::{Mailbox, Message, MessageSummary, Settings};
 
 pub const DEFAULT_PORT: u16 = 2525;
 
@@ -55,6 +57,7 @@ pub enum CoreError {
 pub trait EventSink: Send + Sync + 'static {
     fn message_stored(&self, message: &MessageSummary);
     fn server_state_changed(&self, state: &ServerState);
+    fn settings_changed(&self, settings: &Settings);
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -137,6 +140,30 @@ impl Core {
         old.stop().await;
         self.sink.server_state_changed(&listening);
         Ok(listening)
+    }
+
+    pub fn settings(&self) -> Result<Settings, CoreError> {
+        self.store.settings()
+    }
+
+    pub fn update_settings(&self, settings: &Settings) -> Result<(), CoreError> {
+        self.store.save_settings(settings)?;
+        self.sink.settings_changed(settings);
+        Ok(())
+    }
+
+    /// The message's HTML with the policy to serve it under, or `None` when
+    /// it has none.
+    pub fn preview_document(&self, id: i64) -> Result<Option<Resource>, CoreError> {
+        let remote_content = self.store.settings()?.remote_content;
+        let raw = self.store.raw_source(id)?;
+        Ok(raw.and_then(|raw| preview::document(&raw, remote_content)))
+    }
+
+    /// A file embedded in the message's HTML.
+    pub fn preview_part(&self, id: i64, index: usize) -> Result<Option<Resource>, CoreError> {
+        let raw = self.store.raw_source(id)?;
+        Ok(raw.and_then(|raw| preview::part(&raw, index)))
     }
 
     fn server(&self) -> MutexGuard<'_, Server> {

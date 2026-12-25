@@ -11,7 +11,7 @@ use rusqlite::{
     types::{FromSql, ToSql},
     Connection, OptionalExtension, Row,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::{
     mime::{Content, Header, ListFields},
@@ -68,6 +68,13 @@ pub struct ReceivedMessage {
     pub envelope_from: String,
     pub envelope_to: Vec<String>,
     pub raw: Vec<u8>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Settings {
+    /// Whether previews load images and fonts from the network.
+    pub remote_content: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -252,6 +259,16 @@ impl Store {
 
     pub fn save_port(&self, port: u16) -> Result<(), CoreError> {
         save_setting(&self.conn(), "port", port)
+    }
+
+    pub fn settings(&self) -> Result<Settings, CoreError> {
+        Ok(Settings {
+            remote_content: self.setting("remote_content")?.unwrap_or(true),
+        })
+    }
+
+    pub fn save_settings(&self, settings: &Settings) -> Result<(), CoreError> {
+        save_setting(&self.conn(), "remote_content", settings.remote_content)
     }
 
     fn setting<T: FromSql>(&self, key: &str) -> Result<Option<T>, CoreError> {

@@ -13,7 +13,10 @@ use tokio::{
     time::{timeout, Instant},
 };
 
-use super::{smtp::MAX_MESSAGE_SIZE, Core, EventSink, Message, MessageSummary, ServerState};
+use super::{
+    smtp::MAX_MESSAGE_SIZE, Core, EventSink, Message, MessageSummary, Resource, ServerState,
+    Settings,
+};
 
 const REPLY_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -21,6 +24,7 @@ const REPLY_TIMEOUT: Duration = Duration::from_secs(5);
 struct Recorder {
     messages: Mutex<Vec<MessageSummary>>,
     server_states: Mutex<Vec<ServerState>>,
+    settings: Mutex<Vec<Settings>>,
 }
 
 impl EventSink for Recorder {
@@ -30,6 +34,10 @@ impl EventSink for Recorder {
 
     fn server_state_changed(&self, state: &ServerState) {
         self.server_states.lock().unwrap().push(state.clone());
+    }
+
+    fn settings_changed(&self, settings: &Settings) {
+        self.settings.lock().unwrap().push(settings.clone());
     }
 }
 
@@ -73,6 +81,11 @@ impl Harness {
     fn newest_raw(&self) -> Vec<u8> {
         let id = self.core.list_messages(None).unwrap()[0].id;
         self.core.raw_source(id).unwrap().unwrap()
+    }
+
+    fn preview(&self) -> Resource {
+        let id = self.core.list_messages(None).unwrap()[0].id;
+        self.core.preview_document(id).unwrap().unwrap()
     }
 
     fn mailboxes(&self) -> Vec<String> {
@@ -581,4 +594,79 @@ async fn marks_recipients_the_headers_do_not_name() {
     let message = harness.newest();
     assert_eq!(message.summary.recipients, recipients);
     assert_eq!(message.hidden_recipients, ["cy@example.test"]);
+}
+
+const EMBEDDED: &str = "Content-Type: multipart/related; boundary=b\r\n\r\n\
+    --b\r\nContent-Type: text/html\r\n\r\n\
+    <img src=\"cid:logo\"><img src=\"cid:logo2@app\"><img src='cid:logo2%40app'>\r\n\
+    --b\r\nContent-Type: image/png\r\nContent-ID: <logo>\r\n\
+    Content-Transfer-Encoding: base64\r\n\r\nAAEC\r\n\
+    --b\r\nContent-Type: image/gif\r\nContent-ID: <logo2@app>\r\n\r\nGIF\r\n\
+    --b\r\nContent-Type: application/pdf\r\n\
+    Content-Disposition: attachment; filename=a.pdf\r\n\r\nPDF\r\n--b--\r\n";
+
+#[tokio::test]
+async fn preview_shows_embedded_images() {
+    let harness = Harness::start().await;
+    let mut client = Client::connect(harness.port).await;
+    client.send(&["a@example.test"], EMBEDDED).await;
+    let id = harness.newest().summary.id;
+
+    let html = String::from_utf8(harness.preview().body).unwrap();
+    assert!(html.contains(r#"<img src="part/2"><img src="part/3"><img src='part/3'>"#));
+    let logo = harness.core.preview_part(id, 2).unwrap().unwrap();
+    assert_eq!(logo.content_type, "image/png");
+    assert_eq!(logo.body, [0, 1, 2]);
+}
+
+#[tokio::test]
+async fn preview_refuses_parts_that_are_not_embedded_in_the_message() {
+    let harness = Harness::start().await;
+    let mut client = Client::connect(harness.port).await;
+    client.send(&["a@example.test"], EMBEDDED).await;
+    let with_images = harness.newest().summary.id;
+    client.send(&["a@example.test"], HELLO).await;
+    let without_images = harness.newest().summary.id;
+
+    let part = |id, index| harness.core.preview_part(id, index).unwrap();
+    assert!(part(with_images, 2).is_some());
+    assert_eq!(part(with_images, 1), None, "the HTML body");
+    assert_eq!(part(with_images, 4), None, "an ordinary attachment");
+    assert_eq!(part(with_images, 5), None, "no such part");
+    assert_eq!(part(without_images, 2), None, "another message's part");
+    assert_eq!(part(without_images + 1, 2), None, "no such message");
+    let document = harness.core.preview_document(without_images).unwrap();
+    assert_eq!(document, None, "no HTML");
+}
+
+#[tokio::test]
+async fn preview_policy_follows_the_remote_content_setting() {
+    let harness = Harness::start().await;
+    let mut client = Client::connect(harness.port).await;
+    client.send(&["a@example.test"], EMBEDDED).await;
+    let always_blocks = |policy: &str| {
+        policy.starts_with("default-src 'none';")
+            && policy.contains("form-action 'none'")
+            && policy.contains("base-uri 'none'")
+            && !policy.contains("script-src")
+            && !policy.contains("frame-src")
+    };
+
+    let policy = harness.preview().policy;
+    assert!(always_blocks(&policy), "{policy}");
+    assert_eq!(policy.matches("https: http:").count(), 3, "{policy}");
+
+    let settings = Settings {
+        remote_content: false,
+    };
+    harness.core.update_settings(&settings).unwrap();
+    let policy = harness.preview().policy;
+    assert!(always_blocks(&policy), "{policy}");
+    assert!(!policy.contains("http"), "{policy}");
+    assert_eq!(
+        *harness.recorder.settings.lock().unwrap(),
+        std::slice::from_ref(&settings)
+    );
+    let harness = harness.restart().await;
+    assert_eq!(harness.core.settings().unwrap(), settings);
 }

@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CopyButton } from "@/components/copy-button";
 import { SourceText } from "@/components/source-text";
+import { useSettings } from "@/hooks/use-settings";
 import { getRawSource, type Header, type Message } from "@/lib/tauri";
 import { cn } from "@/lib/utils";
 
-type View = "text" | "html" | "headers" | "raw";
+type View = "preview" | "text" | "html" | "headers" | "raw";
 
 const VIEWS: { id: View; label: string; shortcut: string }[] = [
+  { id: "preview", label: "Preview", shortcut: "1" },
   { id: "text", label: "Text", shortcut: "2" },
   { id: "html", label: "HTML", shortcut: "3" },
   { id: "headers", label: "Headers", shortcut: "4" },
@@ -18,6 +20,7 @@ function hasContent(message: Message, view: View): boolean {
   switch (view) {
     case "text":
       return message.text !== null;
+    case "preview":
     case "html":
       return message.html !== null;
     case "headers":
@@ -29,7 +32,7 @@ function hasContent(message: Message, view: View): boolean {
 
 /** The chosen view stays chosen for messages that do not have it. */
 export function MessageViews({ message }: { message: Message }) {
-  const [chosen, setChosen] = useState<View>("text");
+  const [chosen, setChosen] = useState<View>("preview");
   const available = VIEWS.filter((view) => hasContent(message, view.id));
   const current =
     available.find((view) => view.id === chosen) ?? available[0];
@@ -81,6 +84,8 @@ export function MessageViews({ message }: { message: Message }) {
 
 function ViewContent({ message, view }: { message: Message; view: View }) {
   switch (view) {
+    case "preview":
+      return <Preview id={message.id} />;
     case "text":
       return <SourceText label="Text" text={message.text ?? ""} />;
     case "html":
@@ -90,6 +95,23 @@ function ViewContent({ message, view }: { message: Message; view: View }) {
     case "raw":
       return <RawSource id={message.id} />;
   }
+}
+
+function Preview({ id }: { id: number }) {
+  const settings = useSettings();
+  if (!settings.data) return null;
+
+  // The sandbox has no script permission. `allow-popups` only lets a link that
+  // opens a new tab reach the app, which opens it in the browser.
+  return (
+    <iframe
+      key={String(settings.data.remoteContent)}
+      title="Email preview"
+      sandbox="allow-popups"
+      src={`preview://localhost/${id}/`}
+      className="min-h-0 w-full flex-1 bg-white [color-scheme:light]"
+    />
+  );
 }
 
 function Headers({ headers }: { headers: Header[] }) {

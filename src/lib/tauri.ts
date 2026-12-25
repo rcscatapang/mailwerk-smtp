@@ -6,6 +6,27 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
+export interface Settings {
+  /** Whether previews load images and fonts from the network. */
+  remoteContent: boolean;
+}
+
+export function getSettings(): Promise<Settings> {
+  return invoke<Settings>("get_settings");
+}
+
+export function updateSettings(settings: Settings): Promise<void> {
+  return invoke("update_settings", { settings });
+}
+
+export function onSettingsChanged(
+  handler: (settings: Settings) => void,
+): Promise<UnlistenFn> {
+  return listen<Settings>("settings-changed", (event) =>
+    handler(event.payload),
+  );
+}
+
 export function getLaunchAtLogin(): Promise<boolean> {
   return invoke<boolean>("get_launch_at_login");
 }

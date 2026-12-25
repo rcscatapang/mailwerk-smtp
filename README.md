@@ -2,13 +2,14 @@
 
 A macOS menubar app that catches email from local development. Your app sends to a local SMTP server, and Mailwerk shows the message instead of delivering it.
 
-> **Status:** early development. You can read a message as plain text. The HTML preview is not built yet.
+> **Status:** early development. You can read and preview messages. Attachments cannot be saved yet.
 
 ## What works now
 
 - An SMTP server on `127.0.0.1:2525`. It accepts any username and password. Messages can be up to 25 MB.
 - One mailbox per project. The SMTP username names it, ignoring case, and the first message creates it. Mail sent without a username goes to "Unsorted".
 - One window with your mailboxes, the message list, and the open message. New mail appears at once, and the up and down arrows move through messages.
+- An HTML preview with the remote images, web fonts, and embedded images a customer would see. Links open in your browser. A setting blocks remote content.
 - Text, HTML source, header, and raw source views, each with a copy button. "Details" shows every recipient, including Bcc.
 - Messages are kept after a restart.
 - A Settings window for the port and for launching at login.
@@ -27,14 +28,14 @@ If port 2525 is already in use, the window names the app that holds it and lets 
 
 ## Planned for the first release
 
-- A rendered HTML preview, and attachments.
+- Attachments.
 - A native notification when a message arrives.
 
 ## Design rules
 
-- Only Rust opens sockets and touches storage. The React UI calls Tauri commands.
+- Only Rust touches storage and runs the SMTP server. The React UI calls Tauri commands. The one thing the UI loads from the network is the remote content of the message you preview.
 - The SMTP server listens on `127.0.0.1` only, so other machines on the network cannot reach it.
-- Caught HTML is untrusted. The UI renders it in a sandboxed frame with scripts disabled and remote content blocked.
+- Caught HTML is untrusted. It has its own URL scheme and is shown in a sandboxed frame. Its content policy always blocks scripts, forms, and frames, and blocks remote images, fonts, and styles when you turn remote content off.
 
 ## Stack
 

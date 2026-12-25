@@ -12,7 +12,7 @@ export function ServerStatus() {
   return (
     <p className="truncate">
       {state.status === "listening"
-        ? `Listening on 127.0.0.1:${state.port}`
+        ? `Listening on port ${state.port}`
         : "Not catching mail"}
     </p>
   );

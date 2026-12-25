@@ -2,8 +2,13 @@ import type { ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PortForm } from "@/components/port-form";
 import { useServerState } from "@/hooks/use-server-state";
+import { useSettings } from "@/hooks/use-settings";
 import { serverProblem } from "@/lib/server-problem";
-import { getLaunchAtLogin, setLaunchAtLogin } from "@/lib/tauri";
+import {
+  getLaunchAtLogin,
+  setLaunchAtLogin,
+  updateSettings,
+} from "@/lib/tauri";
 
 export function SettingsWindow() {
   const server = useServerState();
@@ -18,6 +23,9 @@ export function SettingsWindow() {
             (server && `Mailwerk is listening on 127.0.0.1:${server.port}.`)}
         </p>
         {server && <PortForm key={server.port} port={server.port} />}
+      </Section>
+      <Section title="Preview">
+        <RemoteContent />
       </Section>
       <Section title="Startup">
         <LaunchAtLogin />
@@ -35,6 +43,25 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+function RemoteContent() {
+  const settings = useSettings();
+  const change = useMutation({ mutationFn: updateSettings });
+  const error = change.error ?? settings.error;
+
+  return (
+    <CheckboxSetting
+      label="Load remote images and fonts"
+      hint="Turn this off to preview mail without any network request."
+      checked={settings.data?.remoteContent}
+      disabled={change.isPending}
+      onChange={(remoteContent) =>
+        settings.data && change.mutate({ ...settings.data, remoteContent })
+      }
+      error={error}
+    />
+  );
+}
+
 function LaunchAtLogin() {
   const queryClient = useQueryClient();
   const enabled = useQuery({
@@ -45,21 +72,52 @@ function LaunchAtLogin() {
     mutationFn: setLaunchAtLogin,
     onSuccess: (next) => queryClient.setQueryData(["launch-at-login"], next),
   });
-  const error = change.error ?? enabled.error;
 
   return (
+    <CheckboxSetting
+      label="Launch Mailwerk at login"
+      checked={enabled.data}
+      disabled={change.isPending}
+      onChange={(next) => change.mutate(next)}
+      error={change.error ?? enabled.error}
+    />
+  );
+}
+
+interface CheckboxSettingProps {
+  label: string;
+  hint?: string;
+  /** `undefined` while the value loads. */
+  checked: boolean | undefined;
+  disabled: boolean;
+  onChange: (checked: boolean) => void;
+  error: unknown;
+}
+
+function CheckboxSetting({
+  label,
+  hint,
+  checked,
+  disabled,
+  onChange,
+  error,
+}: CheckboxSettingProps) {
+  return (
     <>
-      <label className="flex items-center gap-2 text-sm">
+      <label className="flex items-start gap-2 text-sm">
         <input
           type="checkbox"
-          className="size-4 accent-primary"
-          checked={enabled.data ?? false}
-          disabled={!enabled.isSuccess || change.isPending}
-          onChange={(event) => change.mutate(event.target.checked)}
+          className="mt-0.5 size-4 accent-primary"
+          checked={checked ?? false}
+          disabled={checked === undefined || disabled}
+          onChange={(event) => onChange(event.target.checked)}
         />
-        Launch Mailwerk at login
+        <span>
+          {label}
+          {hint && <span className="block text-muted-foreground">{hint}</span>}
+        </span>
       </label>
-      {error && (
+      {error != null && (
         <p role="alert" className="text-sm text-destructive">
           {String(error)}
         </p>

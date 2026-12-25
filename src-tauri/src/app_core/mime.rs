@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 
-use mail_parser::{AddressList, MessageParser, MessagePart, PartKind};
+use mail_parser::{AddressList, Message, MessageParser, MessagePart, PartKind};
 use serde::Serialize;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -63,7 +63,7 @@ impl Content {
         let named = message.all_to().chain(message.all_cc());
         Self {
             text: join_bodies(message.text_body().filter(|part| !is_html(part))),
-            html: join_bodies(message.html_body().filter(is_html)),
+            html: html_body(&message),
             headers: headers.collect(),
             message_id: message.message_id().map(str::to_owned),
             named_recipients: named.flat_map(addresses).collect(),
@@ -75,6 +75,10 @@ impl Content {
 /// and the other way around, so each body is filtered by what the app sent.
 fn is_html(part: &MessagePart) -> bool {
     matches!(part.kind(), PartKind::Html)
+}
+
+pub fn html_body(message: &Message) -> Option<String> {
+    join_bodies(message.html_body().filter(is_html))
 }
 
 fn join_bodies<'m>(parts: impl Iterator<Item = MessagePart<'m>>) -> Option<String> {
