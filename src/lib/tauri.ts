@@ -6,16 +6,16 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
-export interface Settings {
-  autostart_enabled: boolean;
+export function getLaunchAtLogin(): Promise<boolean> {
+  return invoke<boolean>("get_launch_at_login");
 }
 
-export function getSettings(): Promise<Settings> {
-  return invoke<Settings>("get_settings");
+export function setLaunchAtLogin(enabled: boolean): Promise<boolean> {
+  return invoke<boolean>("set_launch_at_login", { enabled });
 }
 
-export function updateSettings(settings: Settings): Promise<Settings> {
-  return invoke<Settings>("update_settings", { settings });
+export function openSettings(): Promise<void> {
+  return invoke("open_settings");
 }
 
 export interface Mailbox {

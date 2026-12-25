@@ -5,13 +5,15 @@ import { useServerState } from "@/hooks/use-server-state";
 import { serverProblem } from "@/lib/server-problem";
 import { changePort } from "@/lib/tauri";
 
-/** One line for a server that is listening. */
+/** One line, for the bottom of the sidebar. */
 export function ServerStatus() {
   const state = useServerState();
-  if (state?.status !== "listening") return null;
+  if (!state) return null;
   return (
-    <p className="truncate border-t px-4 py-2 text-xs text-muted-foreground">
-      Listening on 127.0.0.1:{state.port}
+    <p className="truncate">
+      {state.status === "listening"
+        ? `Listening on 127.0.0.1:${state.port}`
+        : "Not catching mail"}
     </p>
   );
 }

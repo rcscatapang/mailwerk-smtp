@@ -1,13 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Settings } from "lucide-react";
 import { MailboxList } from "@/components/mailbox-list";
 import { MessageList } from "@/components/message-list";
 import { MessagePane } from "@/components/message-pane";
 import { PaneDivider } from "@/components/pane-divider";
 import { ServerProblem, ServerStatus } from "@/components/server-status";
+import { Button } from "@/components/ui/button";
 import { useStoredState } from "@/hooks/use-stored-state";
 import { useTauriEvent } from "@/hooks/use-tauri-event";
-import { listMailboxes, listMessages, onMessageStored } from "@/lib/tauri";
+import {
+  listMailboxes,
+  listMessages,
+  onMessageStored,
+  openSettings,
+} from "@/lib/tauri";
 
 const MAILBOXES = { min: 140, max: 320 };
 const MESSAGES = { min: 220, max: 520 };
@@ -105,7 +112,19 @@ export function MailWindow() {
             selectedId={mailboxId}
             onSelect={selectMailbox}
           />
-          <ServerStatus />
+          <footer className="flex items-center justify-between gap-2 border-t py-1 pr-1 pl-4 text-xs text-muted-foreground">
+            <ServerStatus />
+            <Button
+              variant="ghost"
+              size="icon"
+              className="ml-auto size-7"
+              aria-label="Settings"
+              title="Settings (⌘,)"
+              onClick={() => void openSettings()}
+            >
+              <Settings aria-hidden />
+            </Button>
+          </footer>
         </aside>
         <PaneDivider
           label="Resize mailboxes"

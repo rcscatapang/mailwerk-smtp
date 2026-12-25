@@ -10,6 +10,7 @@ A macOS menubar app that catches email from local development. Your app sends to
 - One mailbox per project. The SMTP username names it, ignoring case, and the first message creates it. Mail sent without a username goes to "Unsorted".
 - One window with your mailboxes, the message list, and the open message. New mail appears at once, and the up and down arrows move through messages.
 - Messages are kept after a restart.
+- A Settings window for the port and for launching at login.
 
 To send mail from a Laravel project, set these lines in its `.env`:
 

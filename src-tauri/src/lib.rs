@@ -2,7 +2,7 @@
 // =====================
 // This app lives in the menubar/tray, not in its window:
 //
-//   - Closing the window HIDES it (see `on_window_event` below). The process
+//   - Closing the main window HIDES it (see `on_window_event` below). The process
 //     keeps running.
 //   - The tray menu is the only way to fully quit: "Quit" calls `app.exit(0)`.
 //   - "Open" re-shows and focuses the hidden window.
@@ -11,14 +11,15 @@
 //     an explicit `app.exit(..)` from the tray passes through.
 
 pub mod app_core;
+mod windows;
 
 use std::sync::Arc;
 
 use serde::Serialize;
 use tauri::{
-    menu::{Menu, MenuItem},
+    menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::TrayIconBuilder,
-    Emitter, Manager, State,
+    AppHandle, Emitter, Manager, State, WindowEvent, Wry,
 };
 use tauri_plugin_autostart::ManagerExt;
 
@@ -27,8 +28,10 @@ use app_core::{Core, EventSink, Mailbox, Message, MessageSummary, ServerState, D
 const MESSAGE_STORED_EVENT: &str = "message-stored";
 const SERVER_STATE_EVENT: &str = "server-state-changed";
 
+const SETTINGS_MENU_ID: &str = "settings";
+
 /// Forwards core events to the window.
-struct WindowEvents(tauri::AppHandle);
+struct WindowEvents(AppHandle);
 
 impl WindowEvents {
     fn emit(&self, event: &str, payload: impl Serialize + Clone) {
@@ -72,37 +75,46 @@ fn get_server_state(core: State<Core>) -> ServerState {
     core.server_state()
 }
 
-/// App settings exposed to the frontend. The OS login item is the only copy of
-/// `autostart_enabled`.
-#[derive(serde::Serialize, serde::Deserialize, Clone, Copy)]
-pub struct Settings {
-    pub autostart_enabled: bool,
-}
-
-#[tauri::command]
-fn get_settings(app: tauri::AppHandle) -> Result<Settings, String> {
-    let autostart_enabled = app.autolaunch().is_enabled().map_err(|e| e.to_string())?;
-    Ok(Settings { autostart_enabled })
-}
-
-#[tauri::command]
-fn update_settings(app: tauri::AppHandle, settings: Settings) -> Result<Settings, String> {
-    let autolaunch = app.autolaunch();
-    let currently_enabled = autolaunch.is_enabled().map_err(|e| e.to_string())?;
-    if settings.autostart_enabled != currently_enabled {
-        if settings.autostart_enabled {
-            autolaunch.enable().map_err(|e| e.to_string())?;
-        } else {
-            autolaunch.disable().map_err(|e| e.to_string())?;
-        }
-    }
-    get_settings(app)
-}
-
 /// Also retries a port that was taken, when given the same one.
 #[tauri::command]
 async fn change_port(core: State<'_, Core>, port: u16) -> Result<ServerState, String> {
     core.change_port(port).await.map_err(|e| e.to_string())
+}
+
+/// macOS keeps the login item, so its state is always read from there.
+#[tauri::command]
+fn get_launch_at_login(app: AppHandle) -> Result<bool, String> {
+    app.autolaunch().is_enabled().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn set_launch_at_login(app: AppHandle, enabled: bool) -> Result<bool, String> {
+    if enabled != get_launch_at_login(app.clone())? {
+        let autolaunch = app.autolaunch();
+        let result = if enabled {
+            autolaunch.enable()
+        } else {
+            autolaunch.disable()
+        };
+        result.map_err(|e| e.to_string())?;
+    }
+    get_launch_at_login(app)
+}
+
+#[tauri::command]
+async fn open_settings(app: AppHandle) -> Result<(), String> {
+    windows::show_settings(&app).map_err(|e| e.to_string())
+}
+
+/// The standard Mac menu with Settings added to the app's own submenu.
+fn app_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
+    let menu = Menu::default(app)?;
+    let settings = MenuItem::with_id(app, SETTINGS_MENU_ID, "Settings…", true, Some("Cmd+,"))?;
+    if let Some(app_submenu) = menu.items()?.first().and_then(|item| item.as_submenu()) {
+        // Below "About Mailwerk" and its separator.
+        app_submenu.insert_items(&[&settings, &PredefinedMenuItem::separator(app)?], 2)?;
+    }
+    Ok(menu)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -110,14 +122,23 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
-            get_settings,
-            update_settings,
+            get_launch_at_login,
+            set_launch_at_login,
+            open_settings,
             list_mailboxes,
             list_messages,
             open_message,
             get_server_state,
             change_port
         ])
+        .menu(app_menu)
+        .on_menu_event(|app, event| {
+            if event.id == SETTINGS_MENU_ID {
+                if let Err(error) = windows::show_settings(app) {
+                    eprintln!("could not open Settings: {error}");
+                }
+            }
+        })
         .setup(|app| {
             let core = tauri::async_runtime::block_on(Core::start(
                 &app.path().app_data_dir()?,
@@ -135,13 +156,7 @@ pub fn run() {
                 .icon_templated(app.default_window_icon().expect("bundled icon").clone())
                 .menu(&menu)
                 .on_menu_event(|app, event| match event.id.as_ref() {
-                    "open" => {
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.show();
-                            let _ = window.unminimize();
-                            let _ = window.set_focus();
-                        }
-                    }
+                    "open" => windows::show_main(app),
                     "quit" => app.exit(0),
                     _ => {}
                 })
@@ -150,10 +165,12 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // Close button → hide, keep running (tray-first; see module comment).
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                let _ = window.hide();
-                api.prevent_close();
+            // Tray-first: closing the main window hides it. See the top comment.
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() == windows::MAIN {
+                    let _ = window.hide();
+                    api.prevent_close();
+                }
             }
         })
         .build(tauri::generate_context!())
