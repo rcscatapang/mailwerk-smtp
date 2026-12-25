@@ -6,10 +6,10 @@ use std::{io, sync::Arc, time::Duration};
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine};
 use smtp_proto::{Error as ParseError, Request, AUTH_LOGIN, AUTH_PLAIN};
 use tokio::{
-    io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
+    io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
     net::{TcpListener, TcpStream},
     task::spawn_blocking,
-    time::sleep,
+    time::{sleep, timeout},
 };
 
 use super::{
@@ -21,8 +21,17 @@ use super::{
 /// handles, so that the loop does not spin.
 const ACCEPT_RETRY_DELAY: Duration = Duration::from_millis(200);
 
+/// The largest message accepted, 25 MB.
+pub const MAX_MESSAGE_SIZE: usize = 25 * 1024 * 1024;
+
+/// The most bytes read at once, and the longest command accepted.
+const MAX_LINE_LENGTH: usize = 64 * 1024;
+
+const IDLE_TIMEOUT: Duration = Duration::from_secs(5 * 60);
+
 const OK: &str = "250 OK";
 const BAD_SEQUENCE: &str = "503 Bad sequence of commands";
+const TOO_LARGE: &str = "552 The message is larger than 25 MB";
 const BAD_CREDENTIALS: &str = "501 Cannot decode the credentials";
 
 pub async fn serve(listener: TcpListener, store: Arc<Store>, sink: Arc<dyn EventSink>) {
@@ -67,6 +76,15 @@ struct Session {
 
 impl Session {
     async fn run(mut self) -> io::Result<()> {
+        match self.converse().await {
+            Err(error) if error.kind() == io::ErrorKind::TimedOut => {
+                self.reply("421 Closing an idle connection").await
+            }
+            result => result,
+        }
+    }
+
+    async fn converse(&mut self) -> io::Result<()> {
         self.reply("220 Mailwerk ready").await?;
         loop {
             let line = self.read_line().await?;
@@ -87,8 +105,10 @@ impl Session {
             Request::Ehlo { .. } => {
                 self.envelope = None;
                 // No STARTTLS here: Symfony Mailer upgrades whenever it is offered.
-                self.reply("250-Mailwerk\r\n250-8BITMIME\r\n250 AUTH PLAIN LOGIN")
-                    .await
+                self.reply(&format!(
+                    "250-Mailwerk\r\n250-8BITMIME\r\n250-SIZE {MAX_MESSAGE_SIZE}\r\n250 AUTH PLAIN LOGIN"
+                ))
+                .await
             }
             Request::Helo { .. } => {
                 self.envelope = None;
@@ -98,6 +118,7 @@ impl Session {
                 mechanism,
                 initial_response,
             } => self.log_in(mechanism, initial_response.as_ref()).await,
+            Request::Mail { from } if from.size > MAX_MESSAGE_SIZE => self.reply(TOO_LARGE).await,
             Request::Mail { from } => {
                 self.envelope = Some(Envelope {
                     from: from.address.as_ref().to_owned(),
@@ -175,11 +196,14 @@ impl Session {
 
     async fn receive(&mut self, envelope: Envelope) -> io::Result<()> {
         self.reply("354 End with <CRLF>.<CRLF>").await?;
+        let Some(raw) = self.read_message().await? else {
+            return self.reply(TOO_LARGE).await;
+        };
         let message = ReceivedMessage {
             username: self.username.clone(),
             envelope_from: envelope.from,
             envelope_to: envelope.to,
-            raw: self.read_message().await?,
+            raw,
         };
 
         let store = self.store.clone();
@@ -197,27 +221,45 @@ impl Session {
     }
 
     /// Reads up to the line that holds a single dot. Clients double a dot that
-    /// starts a line, so one is removed here.
-    async fn read_message(&mut self) -> io::Result<Vec<u8>> {
+    /// starts a line, so one is removed here. Returns `None` for a message over
+    /// the size limit, after reading it to its end so the session can go on.
+    async fn read_message(&mut self) -> io::Result<Option<Vec<u8>>> {
         let mut raw = Vec::new();
+        let mut too_large = false;
         loop {
-            let line = self.read_line().await?;
+            if raw.len() > MAX_MESSAGE_SIZE {
+                too_large = true;
+                // The last two bytes still tell where the next line starts.
+                raw.drain(..raw.len() - 2);
+            }
+            let line = self.read_chunk().await?;
             let at_line_start = raw.is_empty() || raw.ends_with(b"\r\n");
             match line.strip_prefix(b".") {
-                Some(b"\r\n") if at_line_start => return Ok(raw),
+                Some(b"\r\n") if at_line_start => return Ok((!too_large).then_some(raw)),
                 Some(rest) if at_line_start => raw.extend_from_slice(rest),
                 _ => raw.extend_from_slice(&line),
             }
         }
     }
 
-    /// One line with its line ending. A closed connection is an error, so a
-    /// message that was cut off is never stored.
     async fn read_line(&mut self) -> io::Result<Vec<u8>> {
-        let mut line = Vec::new();
-        self.stream.read_until(b'\n', &mut line).await?;
+        let line = self.read_chunk().await?;
         if line.ends_with(b"\n") {
             Ok(line)
+        } else {
+            Err(io::ErrorKind::InvalidData.into())
+        }
+    }
+
+    /// One line with its line ending, or the first part of a very long one. A
+    /// closed connection is an error, so a message that was cut off is never
+    /// stored.
+    async fn read_chunk(&mut self) -> io::Result<Vec<u8>> {
+        let mut chunk = Vec::new();
+        let mut limited = (&mut self.stream).take(MAX_LINE_LENGTH as u64);
+        timeout(IDLE_TIMEOUT, limited.read_until(b'\n', &mut chunk)).await??;
+        if chunk.ends_with(b"\n") || chunk.len() == MAX_LINE_LENGTH {
+            Ok(chunk)
         } else {
             Err(io::ErrorKind::UnexpectedEof.into())
         }

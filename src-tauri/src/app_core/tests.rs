@@ -8,12 +8,12 @@ use std::{
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine};
 use tempfile::TempDir;
 use tokio::{
-    io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
+    io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
     net::TcpStream,
-    time::timeout,
+    time::{timeout, Instant},
 };
 
-use super::{Core, EventSink, Message, MessageSummary, ServerState};
+use super::{smtp::MAX_MESSAGE_SIZE, Core, EventSink, Message, MessageSummary, ServerState};
 
 const REPLY_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -113,12 +113,20 @@ impl Client {
 
     /// `data` must already have its leading dots doubled.
     async fn send(&mut self, recipients: &[&str], data: &str) {
+        self.start_data(recipients).await;
+        self.expect(&format!("{data}."), "250").await;
+    }
+
+    async fn write(&mut self, bytes: &[u8]) {
+        self.0.write_all(bytes).await.unwrap();
+    }
+
+    async fn start_data(&mut self, recipients: &[&str]) {
         self.expect("MAIL FROM:<app@example.test>", "250").await;
         for recipient in recipients {
             self.expect(&format!("RCPT TO:<{recipient}>"), "250").await;
         }
         self.expect("DATA", "354").await;
-        self.expect(&format!("{data}."), "250").await;
     }
 }
 
@@ -266,4 +274,116 @@ async fn refuses_a_port_held_on_all_interfaces() {
         .unwrap();
 
     assert_eq!(core.server_state(), ServerState::PortTaken { port });
+}
+
+#[tokio::test]
+async fn refuses_a_message_over_the_size_limit() {
+    let harness = Harness::start().await;
+    let mut client = Client::connect(harness.port).await;
+
+    let capabilities = client.expect("EHLO app", "250").await;
+    assert!(capabilities.contains(&format!("SIZE {MAX_MESSAGE_SIZE}\r\n")));
+    let declared = format!("MAIL FROM:<app@example.test> SIZE={}", MAX_MESSAGE_SIZE + 1);
+    client.expect(&declared, "552").await;
+
+    client.start_data(&["a@example.test"]).await;
+    let line = format!("{}\r\n", "x".repeat(998));
+    let body = line.repeat(MAX_MESSAGE_SIZE / line.len() + 1);
+    client.expect(&format!("{body}."), "552").await;
+    assert_eq!(harness.core.list_messages().unwrap(), []);
+
+    client.send(&["a@example.test"], HELLO).await;
+    assert_eq!(harness.core.list_messages().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn keeps_a_message_with_one_very_long_line() {
+    let harness = Harness::start().await;
+    let mut client = Client::connect(harness.port).await;
+
+    let sent = format!("Subject: Long\r\n\r\n{}\r\nend\r\n", ".x".repeat(200_000));
+    client
+        .send(&["a@example.test"], &sent.replace("\r\n.", "\r\n.."))
+        .await;
+
+    assert!(harness.newest().raw == sent.as_bytes());
+}
+
+#[tokio::test]
+async fn reports_a_storage_failure_to_the_sender() {
+    let harness = Harness::start().await;
+    let mut client = Client::connect(harness.port).await;
+    let database = rusqlite::Connection::open(harness.data_dir.path().join("mail.db")).unwrap();
+    database
+        .execute_batch("DROP TABLE message_sources")
+        .unwrap();
+
+    client.start_data(&["a@example.test"]).await;
+    client.expect(&format!("{HELLO}."), "451").await;
+
+    assert_eq!(harness.recorder.0.lock().unwrap().len(), 0);
+    assert_eq!(harness.core.list_messages().unwrap(), []);
+}
+
+#[tokio::test]
+async fn closes_an_idle_connection_after_five_minutes() {
+    let harness = Harness::start().await;
+    let mut client = Client::connect(harness.port).await;
+
+    tokio::time::pause();
+    let start = Instant::now();
+    let mut rest = String::new();
+    client.0.read_to_string(&mut rest).await.unwrap();
+
+    assert!(rest.starts_with("421"), "{rest:?}");
+    assert_eq!(start.elapsed().as_secs(), 5 * 60);
+}
+
+#[tokio::test]
+async fn a_silent_or_broken_client_does_not_affect_others() {
+    let harness = Harness::start().await;
+    let _silent = Client::connect(harness.port).await;
+    let mut broken = Client::connect(harness.port).await;
+    broken.start_data(&["a@example.test"]).await;
+    broken.write(b"Subject: Cut off\r\n\r\nHal").await;
+    drop(broken);
+
+    let mut client = Client::connect(harness.port).await;
+    client.send(&["a@example.test"], HELLO).await;
+
+    let messages = harness.core.list_messages().unwrap();
+    assert_eq!(messages.len(), 1);
+    assert_eq!(messages[0].subject.as_deref(), Some("Hello"));
+}
+
+#[tokio::test]
+async fn keeps_malformed_mail() {
+    let harness = Harness::start().await;
+    let mut client = Client::connect(harness.port).await;
+
+    let sent = b"\xff\x00 not a header\r\nContent-Type: multipart/mixed\r\n\r\n--\xfe\r\n";
+    client.start_data(&["a@example.test"]).await;
+    client.write(sent).await;
+    client.expect(".", "250").await;
+
+    let message = harness.newest();
+    assert_eq!(message.raw, sent);
+    assert_eq!(message.summary.sender, "app@example.test");
+}
+
+#[tokio::test]
+async fn reset_clears_the_current_message_and_keeps_the_login() {
+    let harness = Harness::start().await;
+    let mut client = Client::connect(harness.port).await;
+    client.login("CLOVERLY", "").await;
+    client.expect("MAIL FROM:<old@example.test>", "250").await;
+    client.expect("RCPT TO:<old@example.test>", "250").await;
+
+    client.expect("RSET", "250").await;
+    client.expect("DATA", "503").await;
+    client.send(&["new@example.test"], HELLO).await;
+
+    let message = harness.newest();
+    assert_eq!(message.envelope_to, ["new@example.test"]);
+    assert_eq!(message.summary.mailbox, "CLOVERLY");
 }
