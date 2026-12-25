@@ -26,7 +26,7 @@ use tokio::{
 };
 
 use store::Store;
-pub use store::{Message, MessageSummary};
+pub use store::{Mailbox, Message, MessageSummary};
 
 pub const DEFAULT_PORT: u16 = 2525;
 
@@ -141,14 +141,24 @@ impl Core {
         self.server.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Every stored message, newest first.
-    pub fn list_messages(&self) -> Result<Vec<MessageSummary>, CoreError> {
-        self.store.list_messages()
+    /// Every mailbox, by name.
+    pub fn list_mailboxes(&self) -> Result<Vec<Mailbox>, CoreError> {
+        self.store.list_mailboxes()
     }
 
-    /// One message with its envelope and raw source, or `None` if it is gone.
+    /// The messages in one mailbox, or in all of them, newest first.
+    pub fn list_messages(&self, mailbox_id: Option<i64>) -> Result<Vec<MessageSummary>, CoreError> {
+        self.store.list_messages(mailbox_id)
+    }
+
+    /// One message, or `None` if it is gone.
     pub fn open_message(&self, id: i64) -> Result<Option<Message>, CoreError> {
         self.store.open_message(id)
+    }
+
+    /// The bytes the app sent, or `None` if the message is gone.
+    pub fn raw_source(&self, id: i64) -> Result<Option<Vec<u8>>, CoreError> {
+        self.store.raw_source(id)
     }
 }
 

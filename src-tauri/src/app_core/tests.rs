@@ -66,12 +66,17 @@ impl Harness {
     }
 
     fn newest(&self) -> Message {
-        let id = self.core.list_messages().unwrap()[0].id;
+        let id = self.core.list_messages(None).unwrap()[0].id;
         self.core.open_message(id).unwrap().unwrap()
     }
 
+    fn newest_raw(&self) -> Vec<u8> {
+        let id = self.core.list_messages(None).unwrap()[0].id;
+        self.core.raw_source(id).unwrap().unwrap()
+    }
+
     fn mailboxes(&self) -> Vec<String> {
-        let messages = self.core.list_messages().unwrap();
+        let messages = self.core.list_messages(None).unwrap();
         messages
             .into_iter()
             .map(|message| message.mailbox)
@@ -247,10 +252,10 @@ async fn keeps_the_exact_bytes_and_every_envelope_recipient() {
 
     let message = harness.newest();
     let expected = sent.replace("\r\n..", "\r\n.");
-    assert_eq!(String::from_utf8(message.raw).unwrap(), expected);
+    assert_eq!(String::from_utf8(harness.newest_raw()).unwrap(), expected);
     assert_eq!(message.envelope_from, "app@example.test");
     assert_eq!(
-        message.envelope_to,
+        message.summary.recipients,
         ["a@example.test", "hidden@example.test"]
     );
     assert_eq!(message.summary.sender, "Shop <shop@example.test>");
@@ -265,7 +270,7 @@ async fn an_empty_message_ends_at_the_first_dot() {
     client.send(&["a@example.test"], "").await;
 
     let message = harness.newest();
-    assert!(message.raw.is_empty());
+    assert!(harness.newest_raw().is_empty());
     assert_eq!(message.summary.sender, "app@example.test");
     assert_eq!(message.summary.subject, None);
 }
@@ -281,7 +286,7 @@ async fn reports_each_stored_message() {
     let mut reported = harness.recorder.messages.lock().unwrap().clone();
     reported.reverse();
     assert_eq!(reported.len(), 2);
-    assert_eq!(reported, harness.core.list_messages().unwrap());
+    assert_eq!(reported, harness.core.list_messages(None).unwrap());
 }
 
 #[tokio::test]
@@ -323,10 +328,10 @@ async fn refuses_a_message_over_the_size_limit() {
     let line = format!("{}\r\n", "x".repeat(998));
     let body = line.repeat(MAX_MESSAGE_SIZE / line.len() + 1);
     client.expect(&format!("{body}."), "552").await;
-    assert_eq!(harness.core.list_messages().unwrap(), []);
+    assert_eq!(harness.core.list_messages(None).unwrap(), []);
 
     client.send(&["a@example.test"], HELLO).await;
-    assert_eq!(harness.core.list_messages().unwrap().len(), 1);
+    assert_eq!(harness.core.list_messages(None).unwrap().len(), 1);
 }
 
 #[tokio::test]
@@ -339,7 +344,7 @@ async fn keeps_a_message_with_one_very_long_line() {
         .send(&["a@example.test"], &sent.replace("\r\n.", "\r\n.."))
         .await;
 
-    assert!(harness.newest().raw == sent.as_bytes());
+    assert!(harness.newest_raw() == sent.as_bytes());
 }
 
 #[tokio::test]
@@ -355,7 +360,7 @@ async fn reports_a_storage_failure_to_the_sender() {
     client.expect(&format!("{HELLO}."), "451").await;
 
     assert_eq!(harness.recorder.messages.lock().unwrap().len(), 0);
-    assert_eq!(harness.core.list_messages().unwrap(), []);
+    assert_eq!(harness.core.list_messages(None).unwrap(), []);
 }
 
 #[tokio::test]
@@ -384,7 +389,7 @@ async fn a_silent_or_broken_client_does_not_affect_others() {
     let mut client = Client::connect(harness.port).await;
     client.send(&["a@example.test"], HELLO).await;
 
-    let messages = harness.core.list_messages().unwrap();
+    let messages = harness.core.list_messages(None).unwrap();
     assert_eq!(messages.len(), 1);
     assert_eq!(messages[0].subject.as_deref(), Some("Hello"));
 }
@@ -400,7 +405,7 @@ async fn keeps_malformed_mail() {
     client.expect(".", "250").await;
 
     let message = harness.newest();
-    assert_eq!(message.raw, sent);
+    assert_eq!(harness.newest_raw(), sent);
     assert_eq!(message.summary.sender, "app@example.test");
 }
 
@@ -417,7 +422,7 @@ async fn reset_clears_the_current_message_and_keeps_the_login() {
     client.send(&["new@example.test"], HELLO).await;
 
     let message = harness.newest();
-    assert_eq!(message.envelope_to, ["new@example.test"]);
+    assert_eq!(message.summary.recipients, ["new@example.test"]);
     assert_eq!(message.summary.mailbox, "CLOVERLY");
 }
 
@@ -439,7 +444,7 @@ async fn moves_to_another_port_and_remembers_it() {
         .is_err());
     let mut client = Client::connect(new_port).await;
     client.send(&["a@example.test"], HELLO).await;
-    assert_eq!(harness.core.list_messages().unwrap().len(), 1);
+    assert_eq!(harness.core.list_messages(None).unwrap().len(), 1);
 
     let Harness { core, data_dir, .. } = harness;
     drop((client, core));
@@ -478,4 +483,27 @@ async fn retries_a_port_after_the_other_app_quits() {
 
     assert_eq!(state, ServerState::Listening { port });
     Client::connect(port).await;
+}
+
+#[tokio::test]
+async fn lists_mailboxes_by_name_and_their_own_messages() {
+    let harness = Harness::start().await;
+    for (username, subject) in [("PROCURA", "One"), ("abdom", "Two"), ("PROCURA", "Three")] {
+        let mut client = Client::connect(harness.port).await;
+        client.login(username, "").await;
+        let data = format!("Subject: {subject}\r\n\r\nHi\r\n");
+        client.send(&["a@example.test"], &data).await;
+    }
+
+    let mailboxes = harness.core.list_mailboxes().unwrap();
+    let names: Vec<_> = mailboxes.iter().map(|mailbox| &mailbox.name).collect();
+    assert_eq!(names, ["abdom", "PROCURA"]);
+
+    let subjects = |mailbox_id| -> Vec<_> {
+        let messages = harness.core.list_messages(mailbox_id).unwrap();
+        messages.into_iter().map(|m| m.subject.unwrap()).collect()
+    };
+    assert_eq!(subjects(Some(mailboxes[0].id)), ["Two"]);
+    assert_eq!(subjects(Some(mailboxes[1].id)), ["Three", "One"]);
+    assert_eq!(subjects(None), ["Three", "Two", "One"]);
 }

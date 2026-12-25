@@ -22,7 +22,7 @@ use tauri::{
 };
 use tauri_plugin_autostart::ManagerExt;
 
-use app_core::{Core, EventSink, MessageSummary, ServerState, DEFAULT_PORT};
+use app_core::{Core, EventSink, Mailbox, Message, MessageSummary, ServerState, DEFAULT_PORT};
 
 const MESSAGE_STORED_EVENT: &str = "message-stored";
 const SERVER_STATE_EVENT: &str = "server-state-changed";
@@ -49,8 +49,22 @@ impl EventSink for WindowEvents {
 }
 
 #[tauri::command]
-fn list_messages(core: State<Core>) -> Result<Vec<MessageSummary>, String> {
-    core.list_messages().map_err(|e| e.to_string())
+fn list_mailboxes(core: State<Core>) -> Result<Vec<Mailbox>, String> {
+    core.list_mailboxes().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn list_messages(
+    core: State<Core>,
+    mailbox_id: Option<i64>,
+) -> Result<Vec<MessageSummary>, String> {
+    core.list_messages(mailbox_id).map_err(|e| e.to_string())
+}
+
+/// Runs off the main thread, because parsing a large message takes time.
+#[tauri::command(async)]
+fn open_message(core: State<Core>, id: i64) -> Result<Option<Message>, String> {
+    core.open_message(id).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -98,7 +112,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_settings,
             update_settings,
+            list_mailboxes,
             list_messages,
+            open_message,
             get_server_state,
             change_port
         ])

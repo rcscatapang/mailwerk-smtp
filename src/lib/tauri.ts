@@ -18,12 +18,24 @@ export function updateSettings(settings: Settings): Promise<Settings> {
   return invoke<Settings>("update_settings", { settings });
 }
 
+export interface Mailbox {
+  id: number;
+  name: string;
+}
+
 export interface MessageSummary {
   id: number;
+  mailboxId: number;
   mailbox: string;
   sender: string;
+  recipients: string[];
   subject: string | null;
   receivedAt: string;
+}
+
+export interface Message extends MessageSummary {
+  envelopeFrom: string;
+  text: string | null;
 }
 
 export type ServerState =
@@ -31,8 +43,20 @@ export type ServerState =
   | { status: "portTaken"; port: number; app: string | null }
   | { status: "failed"; port: number; reason: string };
 
-export function listMessages(): Promise<MessageSummary[]> {
-  return invoke<MessageSummary[]>("list_messages");
+export function listMailboxes(): Promise<Mailbox[]> {
+  return invoke<Mailbox[]>("list_mailboxes");
+}
+
+/** `null` lists every mailbox. */
+export function listMessages(
+  mailboxId: number | null,
+): Promise<MessageSummary[]> {
+  return invoke<MessageSummary[]>("list_messages", { mailboxId });
+}
+
+/** Resolves to `null` when the message is gone. */
+export function openMessage(id: number): Promise<Message | null> {
+  return invoke<Message | null>("open_message", { id });
 }
 
 export function getServerState(): Promise<ServerState> {

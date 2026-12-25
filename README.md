@@ -2,13 +2,14 @@
 
 A macOS menubar app that catches email from local development. Your app sends to a local SMTP server, and Mailwerk shows the message instead of delivering it.
 
-> **Status:** early development. Mailwerk catches mail and lists it, but you cannot open a message yet.
+> **Status:** early development. You can read a message as plain text. The HTML preview is not built yet.
 
 ## What works now
 
 - An SMTP server on `127.0.0.1:2525`. It accepts any username and password. Messages can be up to 25 MB.
 - One mailbox per project. The SMTP username names it, ignoring case, and the first message creates it. Mail sent without a username goes to "Unsorted".
-- A list of caught messages that updates as mail arrives. Messages are kept after a restart.
+- One window with your mailboxes, the message list, and the open message. New mail appears at once, and the up and down arrows move through messages.
+- Messages are kept after a restart.
 
 To send mail from a Laravel project, set these lines in its `.env`:
 

@@ -5,7 +5,19 @@ import { useServerState } from "@/hooks/use-server-state";
 import { serverProblem } from "@/lib/server-problem";
 import { changePort } from "@/lib/tauri";
 
+/** One line for a server that is listening. */
 export function ServerStatus() {
+  const state = useServerState();
+  if (state?.status !== "listening") return null;
+  return (
+    <p className="truncate border-t px-4 py-2 text-xs text-muted-foreground">
+      Listening on 127.0.0.1:{state.port}
+    </p>
+  );
+}
+
+/** What went wrong and how to fix it, for a server that is not listening. */
+export function ServerProblem() {
   const queryClient = useQueryClient();
   const state = useServerState();
 
@@ -17,16 +29,10 @@ export function ServerStatus() {
   if (!state) return null;
 
   const problem = serverProblem(state);
-  if (!problem) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        Listening on 127.0.0.1:{state.port}
-      </p>
-    );
-  }
+  if (!problem) return null;
 
   return (
-    <section className="space-y-3 rounded-md border border-destructive/50 p-4">
+    <section className="space-y-3 border-b border-destructive/50 bg-destructive/5 p-4">
       <p role="alert" className="text-sm">
         <strong className="font-medium">Not catching mail.</strong> {problem}{" "}
         {state.status === "portTaken" && "Quit that app and try again, or use another port."}

@@ -1,0 +1,152 @@
+import { useCallback, useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { MailboxList } from "@/components/mailbox-list";
+import { MessageList } from "@/components/message-list";
+import { MessagePane } from "@/components/message-pane";
+import { PaneDivider } from "@/components/pane-divider";
+import { ServerProblem, ServerStatus } from "@/components/server-status";
+import { useStoredState } from "@/hooks/use-stored-state";
+import { useTauriEvent } from "@/hooks/use-tauri-event";
+import { listMailboxes, listMessages, onMessageStored } from "@/lib/tauri";
+
+const MAILBOXES = { min: 140, max: 320 };
+const MESSAGES = { min: 220, max: 520 };
+
+const isNumber = (value: unknown) => typeof value === "number";
+const isMailboxId = (value: unknown) => value === null || isNumber(value);
+
+/** True where the arrow keys already have a job, such as a text field. */
+function usesArrowKeys(target: EventTarget | null) {
+  return (
+    target instanceof HTMLElement &&
+    target.closest("input, textarea, select, [role=separator]") !== null
+  );
+}
+
+export function MailWindow() {
+  const queryClient = useQueryClient();
+  const [mailboxesWidth, setMailboxesWidth] = useStoredState(
+    "mailboxes-width",
+    200,
+    isNumber,
+  );
+  const [messagesWidth, setMessagesWidth] = useStoredState(
+    "messages-width",
+    320,
+    isNumber,
+  );
+  const [storedMailboxId, setMailboxId] = useStoredState<number | null>(
+    "mailbox",
+    null,
+    isMailboxId,
+  );
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+
+  const mailboxes = useQuery({
+    queryKey: ["mailboxes"],
+    queryFn: listMailboxes,
+  });
+  // The stored mailbox may be gone, so fall back to All mail.
+  const mailboxId =
+    mailboxes.data?.find((mailbox) => mailbox.id === storedMailboxId)?.id ??
+    null;
+  const messages = useQuery({
+    queryKey: ["messages", mailboxId],
+    queryFn: () => listMessages(mailboxId),
+    enabled: mailboxes.isSuccess,
+  });
+
+  useTauriEvent(
+    useCallback(
+      () =>
+        onMessageStored(() => {
+          void queryClient.invalidateQueries({ queryKey: ["mailboxes"] });
+          void queryClient.invalidateQueries({ queryKey: ["messages"] });
+        }),
+      [queryClient],
+    ),
+  );
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+      if (!step || !messages.data?.length || usesArrowKeys(event.target)) {
+        return;
+      }
+      event.preventDefault();
+      const current = messages.data.findIndex(
+        (message) => message.id === selectedId,
+      );
+      const next = current < 0 ? 0 : current + step;
+      const message = messages.data[next];
+      if (message) setSelectedId(message.id);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [messages.data, selectedId]);
+
+  function selectMailbox(id: number | null) {
+    setMailboxId(id);
+    setSelectedId(null);
+  }
+
+  const error = mailboxes.error ?? messages.error;
+
+  return (
+    <div className="flex h-screen flex-col overflow-hidden select-none">
+      <ServerProblem />
+      <div className="flex min-h-0 flex-1">
+        <aside
+          style={{ width: mailboxesWidth }}
+          className="flex max-w-[25%] shrink-0 flex-col bg-muted/40"
+        >
+          <MailboxList
+            mailboxes={mailboxes.data ?? []}
+            selectedId={mailboxId}
+            onSelect={selectMailbox}
+          />
+          <ServerStatus />
+        </aside>
+        <PaneDivider
+          label="Resize mailboxes"
+          width={mailboxesWidth}
+          onResize={setMailboxesWidth}
+          {...MAILBOXES}
+        />
+        <section
+          style={{ width: messagesWidth }}
+          className="flex max-w-[40%] shrink-0 flex-col"
+        >
+          {error && (
+            <p role="alert" className="p-4 text-sm text-destructive">
+              {String(error)}
+            </p>
+          )}
+          {messages.data?.length === 0 && (
+            <p className="m-auto p-4 text-center text-sm text-muted-foreground">
+              No messages yet.
+            </p>
+          )}
+          {!!messages.data?.length && (
+            <MessageList
+              key={mailboxId}
+              messages={messages.data}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              showMailbox={mailboxId === null}
+            />
+          )}
+        </section>
+        <PaneDivider
+          label="Resize messages"
+          width={messagesWidth}
+          onResize={setMessagesWidth}
+          {...MESSAGES}
+        />
+        <main className="flex min-w-0 flex-1 flex-col">
+          <MessagePane id={selectedId} />
+        </main>
+      </div>
+    </div>
+  );
+}

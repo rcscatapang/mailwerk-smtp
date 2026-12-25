@@ -1,6 +1,7 @@
 //! SQLite store, the only place that touches `mail.db`.
 
 use std::{
+    borrow::Cow,
     path::Path,
     sync::{Mutex, MutexGuard, PoisonError},
 };
@@ -55,8 +56,8 @@ const MIGRATIONS: &[&str] = &[
 ];
 
 const SELECT_SUMMARY: &str = "
-    SELECT messages.id, mailboxes.name, messages.sender, messages.subject,
-           messages.received_at
+    SELECT messages.id, mailboxes.id, mailboxes.name, messages.sender,
+           messages.envelope_to, messages.subject, messages.received_at
     FROM messages
     JOIN mailboxes ON mailboxes.id = messages.mailbox_id";
 
@@ -70,24 +71,33 @@ pub struct ReceivedMessage {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct Mailbox {
+    pub id: i64,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MessageSummary {
     pub id: i64,
+    pub mailbox_id: i64,
     pub mailbox: String,
     /// The From header, or the envelope sender when there is none.
     pub sender: String,
+    /// Every recipient the app named to the server, including Bcc.
+    pub recipients: Vec<String>,
     pub subject: Option<String>,
     /// ISO 8601, in UTC.
     pub received_at: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Message {
+    #[serde(flatten)]
     pub summary: MessageSummary,
     pub envelope_from: String,
-    /// Every recipient the app named to the server, including Bcc.
-    pub envelope_to: Vec<String>,
-    /// The bytes the app sent.
-    pub raw: Vec<u8>,
+    pub text: Option<String>,
 }
 
 pub struct Store {
@@ -136,18 +146,38 @@ impl Store {
 
         Ok(MessageSummary {
             id,
+            mailbox_id,
             mailbox,
             sender: headers.sender,
+            recipients: message.envelope_to.clone(),
             subject: headers.subject,
             received_at,
         })
     }
 
-    pub fn list_messages(&self) -> Result<Vec<MessageSummary>, CoreError> {
+    pub fn list_mailboxes(&self) -> Result<Vec<Mailbox>, CoreError> {
         let conn = self.conn();
-        let mut statement = conn.prepare(&format!("{SELECT_SUMMARY} ORDER BY messages.id DESC"))?;
+        let mut statement = conn.prepare("SELECT id, name FROM mailboxes ORDER BY name_key")?;
+        let mailboxes = statement
+            .query_map([], |row| {
+                Ok(Mailbox {
+                    id: row.get(0)?,
+                    name: row.get(1)?,
+                })
+            })?
+            .collect::<Result<_, _>>()?;
+        Ok(mailboxes)
+    }
+
+    pub fn list_messages(&self, mailbox_id: Option<i64>) -> Result<Vec<MessageSummary>, CoreError> {
+        let conn = self.conn();
+        let mut statement = conn.prepare(&format!(
+            "{SELECT_SUMMARY}
+             WHERE ?1 IS NULL OR messages.mailbox_id = ?1
+             ORDER BY messages.id DESC"
+        ))?;
         let messages = statement
-            .query_map([], summary_from_row)?
+            .query_map([mailbox_id], summary_from_row)?
             .collect::<Result<_, _>>()?;
         Ok(messages)
     }
@@ -164,26 +194,36 @@ impl Store {
         else {
             return Ok(None);
         };
-        let message = conn.query_row(
-            "SELECT messages.envelope_from, messages.envelope_to, message_sources.raw
+        let (envelope_from, raw): (String, Vec<u8>) = conn.query_row(
+            "SELECT messages.envelope_from, message_sources.raw
              FROM messages
              JOIN message_sources ON message_sources.message_id = messages.id
              WHERE messages.id = ?1",
             [id],
-            |row| {
-                Ok(Message {
-                    summary,
-                    envelope_from: row.get(0)?,
-                    envelope_to: row
-                        .get::<_, String>(1)?
-                        .lines()
-                        .map(str::to_owned)
-                        .collect(),
-                    raw: row.get(2)?,
-                })
-            },
+            |row| Ok((row.get(0)?, row.get(1)?)),
         )?;
-        Ok(Some(message))
+        drop(conn);
+
+        let text = MessageParser::new()
+            .parse(&raw)
+            .and_then(|parsed| parsed.body_text(0).map(Cow::into_owned));
+        Ok(Some(Message {
+            summary,
+            envelope_from,
+            text,
+        }))
+    }
+
+    pub fn raw_source(&self, id: i64) -> Result<Option<Vec<u8>>, CoreError> {
+        let raw = self
+            .conn()
+            .query_row(
+                "SELECT raw FROM message_sources WHERE message_id = ?1",
+                [id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(raw)
     }
 
     pub fn port(&self) -> Result<Option<u16>, CoreError> {
@@ -295,9 +335,15 @@ fn find_or_create_mailbox(conn: &Connection, name: &str) -> rusqlite::Result<(i6
 fn summary_from_row(row: &Row) -> rusqlite::Result<MessageSummary> {
     Ok(MessageSummary {
         id: row.get(0)?,
-        mailbox: row.get(1)?,
-        sender: row.get(2)?,
-        subject: row.get(3)?,
-        received_at: row.get(4)?,
+        mailbox_id: row.get(1)?,
+        mailbox: row.get(2)?,
+        sender: row.get(3)?,
+        recipients: row
+            .get::<_, String>(4)?
+            .lines()
+            .map(str::to_owned)
+            .collect(),
+        subject: row.get(5)?,
+        received_at: row.get(6)?,
     })
 }
