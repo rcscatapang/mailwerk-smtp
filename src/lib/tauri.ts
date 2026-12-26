@@ -147,8 +147,8 @@ export function saveAttachment(messageId: number, part: number): Promise<void> {
   return invoke("save_attachment", { messageId, part });
 }
 
-export function markRead(id: number): Promise<void> {
-  return invoke("mark_read", { id });
+export function setRead(id: number, read: boolean): Promise<void> {
+  return invoke("set_read", { id, read });
 }
 
 /** `null` marks every mailbox as read. */

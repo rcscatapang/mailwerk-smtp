@@ -109,8 +109,8 @@ fn get_server_state(core: State<Core>) -> ServerState {
 }
 
 #[tauri::command]
-fn mark_read(core: State<Core>, id: i64) -> Result<(), String> {
-    core.mark_read(id).map_err(|e| e.to_string())
+fn set_read(core: State<Core>, id: i64, read: bool) -> Result<(), String> {
+    core.set_read(id, read).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -299,7 +299,7 @@ pub fn run() {
             list_messages,
             open_message,
             get_raw_source,
-            mark_read,
+            set_read,
             mark_all_read,
             check_links,
             save_message,

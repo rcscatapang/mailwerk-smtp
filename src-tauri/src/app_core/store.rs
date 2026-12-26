@@ -262,11 +262,11 @@ impl Store {
         Ok(messages)
     }
 
-    /// Returns whether the message was unread.
-    pub fn mark_read(&self, id: i64) -> Result<bool, CoreError> {
+    /// Returns whether this changed the message.
+    pub fn set_read(&self, id: i64, read: bool) -> Result<bool, CoreError> {
         let changed = self.conn().execute(
-            "UPDATE messages SET is_read = 1 WHERE id = ?1 AND is_read = 0",
-            [id],
+            "UPDATE messages SET is_read = ?2 WHERE id = ?1 AND is_read <> ?2",
+            params![id, read],
         )?;
         Ok(changed > 0)
     }

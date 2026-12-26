@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCheck, Ellipsis, Settings } from "lucide-react";
 import { ConnectProject } from "@/components/connect-project";
 import { MailboxList } from "@/components/mailbox-list";
@@ -12,17 +12,19 @@ import { Button } from "@/components/ui/button";
 import { useStoredState } from "@/hooks/use-stored-state";
 import { useTauriEvent } from "@/hooks/use-tauri-event";
 import { showMailboxMenu } from "@/lib/mailbox-menu";
+import { showMessageMenu } from "@/lib/message-menu";
 import {
   deleteMessage,
   listMailboxes,
   listMessages,
   markAllRead,
-  markRead,
   NO_PROJECT,
   onMessagesChanged,
   onMessageStored,
   onShowMail,
   openSettings,
+  saveMessage,
+  setRead,
 } from "@/lib/tauri";
 
 const MAILBOXES = { min: 140, max: 320 };
@@ -77,6 +79,8 @@ export function MailWindow() {
     enabled: mailboxes.isSuccess,
   });
 
+  const saveFromMenu = useMutation({ mutationFn: saveMessage });
+
   const refresh = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ["mailboxes"] });
     void queryClient.invalidateQueries({ queryKey: ["messages"] });
@@ -99,7 +103,10 @@ export function MailWindow() {
 
   useEffect(() => {
     if (selectedId === null) return;
-    const timer = setTimeout(() => void markRead(selectedId), READ_AFTER_MS);
+    const timer = setTimeout(
+      () => void setRead(selectedId, true),
+      READ_AFTER_MS,
+    );
     return () => clearTimeout(timer);
   }, [selectedId]);
 
@@ -155,7 +162,7 @@ export function MailWindow() {
     setSelectedId(null);
   }
 
-  const error = mailboxes.error ?? messages.error;
+  const error = mailboxes.error ?? messages.error ?? saveFromMenu.error;
   const mailbox = mailboxes.data?.find(({ id }) => id === mailboxId);
   const mailboxName = mailbox?.name ?? "All mail";
   const hasUnread = (mailbox ? [mailbox] : mailboxes.data)?.some(
@@ -259,6 +266,9 @@ export function MailWindow() {
                   messages={messages.data}
                   selectedId={selectedId}
                   onSelect={setSelectedId}
+                  onShowMenu={(message) =>
+                    void showMessageMenu(message, saveFromMenu.mutate)
+                  }
                   showMailbox={mailboxId === null}
                 />
               )}

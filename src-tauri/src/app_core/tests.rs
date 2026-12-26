@@ -751,11 +751,11 @@ async fn counts_unread_messages_per_mailbox() {
     let messages = harness.core.list_messages(None).unwrap();
     assert!(messages.iter().all(|message| !message.is_read));
     let first_in_shop = messages[2].id;
-    harness.core.mark_read(first_in_shop).unwrap();
+    harness.core.set_read(first_in_shop, true).unwrap();
     assert_eq!(harness.unread(), counts(1, 1));
     assert_eq!(harness.changes(), 1);
 
-    harness.core.mark_read(first_in_shop).unwrap();
+    harness.core.set_read(first_in_shop, true).unwrap();
     assert_eq!(harness.changes(), 1, "nothing changed the second time");
 
     let harness = harness.restart().await;
@@ -763,6 +763,10 @@ async fn counts_unread_messages_per_mailbox() {
     let messages = harness.core.list_messages(None).unwrap();
     let read: Vec<_> = messages.iter().map(|message| message.is_read).collect();
     assert_eq!(read, [false, false, true]);
+
+    harness.core.set_read(first_in_shop, false).unwrap();
+    assert_eq!(harness.unread(), counts(1, 2));
+    assert_eq!(harness.changes(), 1);
 }
 
 #[tokio::test]

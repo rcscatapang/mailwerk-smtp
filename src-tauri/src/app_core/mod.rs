@@ -233,8 +233,8 @@ impl Core {
         self.store.open_message(id)
     }
 
-    pub fn mark_read(&self, id: i64) -> Result<(), CoreError> {
-        let changed = self.store.mark_read(id)?;
+    pub fn set_read(&self, id: i64, read: bool) -> Result<(), CoreError> {
+        let changed = self.store.set_read(id, read)?;
         self.report_change(changed);
         Ok(())
     }

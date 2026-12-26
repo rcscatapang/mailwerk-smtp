@@ -9,7 +9,7 @@ A macOS menubar app that catches email from local development. Your app sends to
 - An SMTP server on `127.0.0.1:2525`. It accepts any username and password. Messages can be up to 25 MB.
 - One mailbox per project. The SMTP username names it, ignoring case, and the first message creates it. Mail sent without a username goes to "No project".
 - One window with your mailboxes, the message list, and the open message. New mail appears at once, and the up and down arrows move through messages.
-- Unread counts for each mailbox. Opening a message marks it as read, and one button marks a whole mailbox.
+- Unread counts for each mailbox. Opening a message marks it as read, and one button marks a whole mailbox. Right-click a message to mark it as unread, save it, or delete it. Swipe left on it, or drag it with a mouse, to mark or delete it.
 - Search by subject, sender, recipient, and body, in one mailbox or in all of them.
 - The Delete key removes the open message. A mailbox can be emptied or deleted after a confirmation.
 - A notification when mail arrives. Messages that arrive together share one, and each mailbox can be muted.
