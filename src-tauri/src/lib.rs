@@ -31,8 +31,8 @@ use tauri_plugin_autostart::ManagerExt;
 use tokio::sync::mpsc::UnboundedSender;
 
 use app_core::{
-    Appearance, CheckedLink, Core, EventSink, Mailbox, Message, MessageSummary, ServerState,
-    Settings, DEFAULT_PORT,
+    AgentAccess, Appearance, CheckedLink, Core, EventSink, Mailbox, Message, MessageSummary,
+    ServerState, Settings, DEFAULT_AGENT_PORT, DEFAULT_PORT,
 };
 
 const MESSAGE_STORED_EVENT: &str = "message-stored";
@@ -222,6 +222,32 @@ async fn change_port(core: State<'_, Core>, port: u16) -> Result<ServerState, St
     core.change_port(port).await.map_err(|e| e.to_string())
 }
 
+/// `None` while agent access is off.
+#[tauri::command]
+fn get_agent_access(core: State<Core>) -> Option<AgentAccess> {
+    core.agent_access()
+}
+
+/// Also retries a port that was taken, when it is already on.
+#[tauri::command]
+async fn set_agent_access(
+    core: State<'_, Core>,
+    enabled: bool,
+) -> Result<Option<AgentAccess>, String> {
+    let access = core.set_agent_access(enabled).await;
+    access.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn move_agent_port(core: State<'_, Core>) -> Result<Option<AgentAccess>, String> {
+    core.move_agent_port().await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn replace_agent_token(core: State<'_, Core>) -> Result<Option<AgentAccess>, String> {
+    core.replace_agent_token().await.map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 async fn send_test_email(core: State<'_, Core>) -> Result<(), String> {
     core.send_test_email().await.map_err(|e| e.to_string())
@@ -319,7 +345,11 @@ pub fn run() {
             clear_mailbox,
             delete_mailbox,
             get_server_state,
-            change_port
+            change_port,
+            get_agent_access,
+            set_agent_access,
+            move_agent_port,
+            replace_agent_token
         ])
         .menu(app_menu)
         .on_menu_event(|app, event| {
@@ -335,6 +365,7 @@ pub fn run() {
             let core = tauri::async_runtime::block_on(Core::start(
                 &app.path().app_data_dir()?,
                 DEFAULT_PORT,
+                DEFAULT_AGENT_PORT,
                 Arc::new(events),
             ))?;
             apply_appearance(app.handle(), core.settings()?.appearance);

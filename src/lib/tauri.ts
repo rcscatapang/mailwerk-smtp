@@ -138,6 +138,32 @@ export type ServerState =
   | { status: "portTaken"; port: number; app: string | null }
   | { status: "failed"; port: number; reason: string };
 
+/** How agents reach the MCP endpoint, and whether it is running. */
+export interface AgentAccess {
+  server: ServerState;
+  token: string;
+}
+
+/** Resolves to `null` while agent access is off. */
+export function getAgentAccess(): Promise<AgentAccess | null> {
+  return invoke<AgentAccess | null>("get_agent_access");
+}
+
+/** Also retries a port that was taken, when it is already on. */
+export function setAgentAccess(enabled: boolean): Promise<AgentAccess | null> {
+  return invoke<AgentAccess | null>("set_agent_access", { enabled });
+}
+
+/** Moves the endpoint to a free port. Agents must then be connected again. */
+export function moveAgentPort(): Promise<AgentAccess | null> {
+  return invoke<AgentAccess | null>("move_agent_port");
+}
+
+/** The old token stops working. Agents must then be connected again. */
+export function replaceAgentToken(): Promise<AgentAccess | null> {
+  return invoke<AgentAccess | null>("replace_agent_token");
+}
+
 /** Requests every web link of the message. Other links have no result. */
 export function checkLinks(
   id: number,

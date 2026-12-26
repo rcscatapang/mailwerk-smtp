@@ -19,6 +19,7 @@ A macOS menubar app that catches email from local development. Your app sends to
 - Text, HTML source, header, and raw source views, each with a copy button. "Details" shows every recipient, including Bcc.
 - A list of the links in a message. "Check links" requests each one and shows whether it works. Nothing is requested before you press it.
 - Attachments can be saved, and any message can be saved as an `.eml` file.
+- Coding agents such as Claude Code can list mailboxes, search messages, and read a message over MCP. This is off until you turn it on in Settings, which shows the command to connect Claude Code.
 - Messages are kept after a restart.
 - A menubar menu with the server state and the unread count. Mailwerk keeps catching mail with its window closed, and its Dock icon shows only while a window is open.
 - A Settings page for the port, notifications, storage, and launching at login. A login launch opens no window.
@@ -41,6 +42,7 @@ If port 2525 is already in use, the window names the app that holds it and lets 
 
 - Only Rust touches storage and runs the SMTP server. The React UI calls Tauri commands. The one thing the UI loads from the network is the remote content of the message you preview. Rust sends requests only when you check links.
 - The SMTP server listens on `127.0.0.1` only, so other machines on the network cannot reach it.
+- Agents can only read. They connect to a separate port on `127.0.0.1`, and every request needs a token. Requests from web pages are refused.
 - Caught HTML is untrusted. It has its own URL scheme and is shown in a sandboxed frame. Its content policy always blocks scripts, forms, and frames, and blocks remote images, fonts, and styles when you turn remote content off.
 
 ## Stack
@@ -48,7 +50,7 @@ If port 2525 is already in use, the window names the app that holds it and lets 
 | Layer | Choice |
 |---|---|
 | Shell | Tauri 2 |
-| Core | Rust, Tokio, SQLite |
+| Core | Rust, Tokio, SQLite, rmcp |
 | UI | React 19, TypeScript, Vite |
 | Styling | Tailwind CSS v4, shadcn/ui |
 | Data fetching | TanStack Query over Tauri commands |

@@ -1,10 +1,12 @@
-//! The core of Mailwerk: the SMTP server and the stored mail.
+//! The core of Mailwerk: the SMTP server, the stored mail, and the MCP endpoint
+//! that lets agents read it.
 //!
 //! Nothing in here knows about Tauri. The shell passes in an [`EventSink`] and
 //! calls the methods on [`Core`].
 
 mod file_name;
 mod links;
+mod mcp;
 mod mime;
 mod port_owner;
 mod preview;
@@ -16,6 +18,7 @@ mod test_email;
 mod tests;
 
 use std::{
+    future::Future,
     io, mem,
     net::Ipv4Addr,
     path::Path,
@@ -23,9 +26,11 @@ use std::{
     time::Duration,
 };
 
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use serde::Serialize;
 use tokio::{
     net::{TcpListener, TcpStream},
+    sync::watch,
     task::JoinHandle,
     time::timeout,
 };
@@ -33,10 +38,15 @@ use tokio::{
 pub use links::{CheckedLink, Link, LinkResult};
 pub use mime::{Attachment, Header};
 pub use preview::{Resource, SCHEME as PREVIEW_SCHEME};
-use store::Store;
+use store::{AgentSettings, Store};
 pub use store::{Appearance, Mailbox, Message, MessageSummary, Place, Settings};
 
 pub const DEFAULT_PORT: u16 = 2525;
+
+/// Where the search for the MCP endpoint's port starts.
+pub const DEFAULT_AGENT_PORT: u16 = 2526;
+
+const TOKEN_BYTES: usize = 32;
 
 /// Ports below this one need administrator rights.
 const LOWEST_PORT: u16 = 1024;
@@ -62,6 +72,13 @@ pub enum CoreError {
     TestEmail(io::Error),
     #[error("could not check the links: {0}")]
     LinkCheck(reqwest::Error),
+    #[error("could not create the agent token: {0}")]
+    AgentToken(getrandom::Error),
+    #[error(
+        "agents are disconnected, but that could not be saved, so they can connect again after \
+         Mailwerk restarts: {0}"
+    )]
+    AgentsOffNotSaved(Box<CoreError>),
 }
 
 /// Receives what happens in the core. Called from the SMTP server's tasks, so
@@ -91,6 +108,24 @@ pub enum ServerState {
     },
 }
 
+impl ServerState {
+    fn port(&self) -> u16 {
+        match self {
+            Self::Listening { port } | Self::PortTaken { port, .. } | Self::Failed { port, .. } => {
+                *port
+            }
+        }
+    }
+}
+
+/// How agents reach the MCP endpoint, and whether it is running.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentAccess {
+    pub server: ServerState,
+    pub token: String,
+}
+
 /// A file to save.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct File {
@@ -105,6 +140,17 @@ pub struct Core {
     server: Mutex<Server>,
     /// Held while the port changes, so that two changes cannot overlap.
     port_change: tokio::sync::Mutex<()>,
+    default_agent_port: u16,
+    /// `None` while agent access is off.
+    agent: Mutex<Option<AgentServer>>,
+    /// Held while agent access changes, so that two changes cannot overlap.
+    agent_change: tokio::sync::Mutex<()>,
+}
+
+struct AgentServer {
+    server: Server,
+    /// The endpoint checks each request against the latest value.
+    token: watch::Sender<String>,
 }
 
 struct Server {
@@ -117,21 +163,33 @@ impl Core {
     /// Opens the stored mail and starts the server on the saved port, or on
     /// `default_port` when none was saved. A port problem is not an error,
     /// because stored mail stays readable: see [`Core::server_state`].
+    ///
+    /// Agent access starts if it was on. See [`Core::agent_access`].
     pub async fn start(
         data_dir: &Path,
         default_port: u16,
+        default_agent_port: u16,
         sink: Arc<dyn EventSink>,
     ) -> Result<Self, CoreError> {
         std::fs::create_dir_all(data_dir)?;
         let store = Arc::new(Store::open(&data_dir.join("mail.db"))?);
         let port = store.port()?.unwrap_or(default_port);
-        let server = Server::start(port, &store, &sink).await;
+        let server = start_smtp(port, &store, &sink).await;
+        let saved = store.agent_settings()?;
+        let agent = if let Some(settings) = saved.filter(|settings| settings.enabled) {
+            Some(start_mcp(settings.port, &store, settings.token).await)
+        } else {
+            None
+        };
 
         Ok(Self {
             store,
             sink,
             server: Mutex::new(server),
             port_change: tokio::sync::Mutex::default(),
+            default_agent_port,
+            agent: Mutex::new(agent),
+            agent_change: tokio::sync::Mutex::default(),
         })
     }
 
@@ -152,7 +210,7 @@ impl Core {
             return Ok(listening);
         }
 
-        let server = Server::start(port, &self.store, &self.sink).await;
+        let server = start_smtp(port, &self.store, &self.sink).await;
         if server.state != listening {
             return Ok(server.state.clone());
         }
@@ -161,6 +219,99 @@ impl Core {
         old.stop().await;
         self.sink.server_state_changed(&listening);
         Ok(listening)
+    }
+
+    /// `None` while agent access is off, which is the default.
+    pub fn agent_access(&self) -> Option<AgentAccess> {
+        self.agent().as_ref().map(AgentServer::access)
+    }
+
+    /// Lets agents read mail through the MCP endpoint, or stops them at once.
+    /// Turning it on again retries a port that was taken. The port and token
+    /// never change here once they are chosen.
+    pub async fn set_agent_access(&self, enabled: bool) -> Result<Option<AgentAccess>, CoreError> {
+        let _changing = self.agent_change.lock().await;
+        if !enabled {
+            // First, so that a problem with the database keeps no agent connected.
+            self.replace_agent(None).await;
+            let saved = self.save_agents_off();
+            saved.map_err(|error| CoreError::AgentsOffNotSaved(Box::new(error)))?;
+            return Ok(None);
+        }
+
+        if let Some(access) = self.agent_access() {
+            if matches!(access.server, ServerState::Listening { .. }) {
+                return Ok(Some(access));
+            }
+        }
+        let agent = if let Some(settings) = self.store.agent_settings()? {
+            start_mcp(settings.port, &self.store, settings.token).await
+        } else {
+            start_mcp_from(self.default_agent_port, &self.store, new_token()?).await
+        };
+        self.use_agent_server(agent).await
+    }
+
+    fn save_agents_off(&self) -> Result<(), CoreError> {
+        let Some(mut settings) = self.store.agent_settings()? else {
+            return Ok(());
+        };
+        settings.enabled = false;
+        self.store.save_agent_settings(&settings)
+    }
+
+    /// Moves the MCP endpoint to the next port that no app holds. Agents must
+    /// then be connected again. Does nothing while agent access is off.
+    pub async fn move_agent_port(&self) -> Result<Option<AgentAccess>, CoreError> {
+        let _changing = self.agent_change.lock().await;
+        let Some(AgentAccess { server, token }) = self.agent_access() else {
+            return Ok(None);
+        };
+        let next = server.port().saturating_add(1);
+        let agent = start_mcp_from(next, &self.store, token).await;
+        self.use_agent_server(agent).await
+    }
+
+    /// Refuses the old token from the next request on. Agents must then be
+    /// connected again. Does nothing while agent access is off.
+    pub async fn replace_agent_token(&self) -> Result<Option<AgentAccess>, CoreError> {
+        let _changing = self.agent_change.lock().await;
+        let Some(AgentAccess { server, .. }) = self.agent_access() else {
+            return Ok(None);
+        };
+        let token = new_token()?;
+        self.store.save_agent_settings(&AgentSettings {
+            enabled: true,
+            port: server.port(),
+            token: token.clone(),
+        })?;
+        if let Some(agent) = &*self.agent() {
+            agent.token.send_replace(token);
+        }
+        Ok(self.agent_access())
+    }
+
+    async fn use_agent_server(&self, agent: AgentServer) -> Result<Option<AgentAccess>, CoreError> {
+        let access = agent.access();
+        self.store.save_agent_settings(&AgentSettings {
+            enabled: true,
+            port: access.server.port(),
+            token: access.token.clone(),
+        })?;
+        self.replace_agent(Some(agent)).await;
+        Ok(Some(access))
+    }
+
+    /// Returns once the old endpoint is closed.
+    async fn replace_agent(&self, agent: Option<AgentServer>) {
+        let old = mem::replace(&mut *self.agent(), agent);
+        if let Some(old) = old {
+            old.server.stop().await;
+        }
+    }
+
+    fn agent(&self) -> MutexGuard<'_, Option<AgentServer>> {
+        self.agent.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Sends an email through the server, to the mailbox "Test".
@@ -325,16 +476,56 @@ impl Core {
     }
 }
 
+async fn start_smtp(port: u16, store: &Arc<Store>, sink: &Arc<dyn EventSink>) -> Server {
+    let (store, sink) = (store.clone(), sink.clone());
+    Server::start(port, |listener| smtp::serve(listener, store, sink)).await
+}
+
+async fn start_mcp(port: u16, store: &Arc<Store>, token: String) -> AgentServer {
+    let (token, current_token) = watch::channel(token);
+    let store = store.clone();
+    let serve = |listener| mcp::serve(listener, store, current_token);
+    let server = Server::start(port, serve).await;
+    AgentServer { server, token }
+}
+
+/// Starts the MCP endpoint on the first port that no app holds, from `port`
+/// upward.
+async fn start_mcp_from(mut port: u16, store: &Arc<Store>, token: String) -> AgentServer {
+    loop {
+        let agent = start_mcp(port, store, token.clone()).await;
+        let taken = matches!(agent.server.state, ServerState::PortTaken { .. });
+        if !taken || port == u16::MAX {
+            return agent;
+        }
+        port += 1;
+    }
+}
+
+fn new_token() -> Result<String, CoreError> {
+    let mut bytes = [0; TOKEN_BYTES];
+    getrandom::fill(&mut bytes).map_err(CoreError::AgentToken)?;
+    Ok(URL_SAFE_NO_PAD.encode(bytes))
+}
+
+impl AgentServer {
+    fn access(&self) -> AgentAccess {
+        AgentAccess {
+            server: self.server.state.clone(),
+            token: self.token.borrow().clone(),
+        }
+    }
+}
+
 impl Server {
-    async fn start(port: u16, store: &Arc<Store>, sink: &Arc<dyn EventSink>) -> Self {
+    async fn start<F>(port: u16, serve: impl FnOnce(TcpListener) -> F) -> Self
+    where
+        F: Future<Output = ()> + Send + 'static,
+    {
         match listen(port).await {
             Ok(listener) => Self {
                 state: ServerState::Listening { port },
-                task: Some(tokio::spawn(smtp::serve(
-                    listener,
-                    store.clone(),
-                    sink.clone(),
-                ))),
+                task: Some(tokio::spawn(serve(listener))),
             },
             Err(error) if error.kind() == io::ErrorKind::AddrInUse => {
                 let app = port_owner::find(port).await;
@@ -353,8 +544,9 @@ impl Server {
         }
     }
 
-    /// Returns once the port is closed. Messages already being received are
-    /// still finished and stored.
+    /// Returns once the port is closed. The SMTP server still finishes and
+    /// stores the messages it is receiving. The MCP endpoint drops its
+    /// connections.
     async fn stop(mut self) {
         if let Some(task) = self.task.take() {
             task.abort();

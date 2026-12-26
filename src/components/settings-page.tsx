@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Bot,
   ChevronLeft,
   Monitor,
   Moon,
@@ -9,10 +10,12 @@ import {
   Sun,
   type LucideIcon,
 } from "lucide-react";
+import { AgentSetup } from "@/components/agent-setup";
 import { ConnectProject } from "@/components/connect-project";
 import { NumberForm } from "@/components/number-form";
 import { PortForm } from "@/components/port-form";
 import { SidebarButton } from "@/components/sidebar-button";
+import { useAgentAccess, useAgentAccessChange } from "@/hooks/use-agent-access";
 import { useJustDone } from "@/hooks/use-just-done";
 import { useServerState } from "@/hooks/use-server-state";
 import { useSettings } from "@/hooks/use-settings";
@@ -20,6 +23,7 @@ import { serverProblem } from "@/lib/server-problem";
 import type { TextSize } from "@/lib/text-size";
 import {
   getLaunchAtLogin,
+  setAgentAccess,
   setLaunchAtLogin,
   updateSettings,
   type Appearance,
@@ -28,11 +32,12 @@ import {
 /** The largest number the core can store. */
 const MAX_MESSAGE_LIMIT = 4_294_967_295;
 
-type Section = "general" | "connect";
+type Section = "general" | "connect" | "agent";
 
 const SECTIONS: { id: Section; label: string; icon: LucideIcon }[] = [
   { id: "general", label: "General", icon: SlidersHorizontal },
   { id: "connect", label: "Connect a project", icon: Plug },
+  { id: "agent", label: "Connect an agent", icon: Bot },
 ];
 
 interface Choice<T extends string> {
@@ -140,6 +145,7 @@ export function SettingsPage({
             </div>
           )}
           {section === "connect" && <ConnectProject />}
+          {section === "agent" && <ConnectAgent />}
         </div>
       </main>
     </div>
@@ -333,6 +339,27 @@ function LaunchAtLogin() {
       onChange={(next) => change.mutate(next)}
       error={change.error ?? enabled.error}
     />
+  );
+}
+
+function ConnectAgent() {
+  const access = useAgentAccess();
+  const change = useAgentAccessChange(setAgentAccess);
+
+  return (
+    <div className="space-y-6">
+      <SettingGroup>
+        <SwitchRow
+          label="Let coding agents read your mail"
+          hint="Agents on this Mac can list, search, and read messages. They cannot change or delete anything."
+          checked={access.data === undefined ? undefined : access.data !== null}
+          disabled={change.isPending}
+          onChange={(next) => change.mutate(next)}
+          error={change.error ?? access.error}
+        />
+      </SettingGroup>
+      {access.data && <AgentSetup access={access.data} />}
+    </div>
   );
 }
 

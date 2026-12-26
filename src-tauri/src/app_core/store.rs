@@ -194,6 +194,15 @@ pub struct Message {
     pub links: Vec<Link>,
 }
 
+/// How agents connect. Kept while agent access is off, so that turning it on
+/// again needs no new setup.
+#[derive(Clone)]
+pub struct AgentSettings {
+    pub enabled: bool,
+    pub port: u16,
+    pub token: String,
+}
+
 pub struct Store {
     conn: Mutex<Connection>,
 }
@@ -280,6 +289,14 @@ impl Store {
             })?
             .collect::<Result<_, _>>()?;
         Ok(mailboxes)
+    }
+
+    /// The mailbox that mail sent with this username goes to, if it exists.
+    pub fn find_mailbox(&self, username: &str) -> Result<Option<i64>, CoreError> {
+        let key = mailbox_name(Some(username)).to_lowercase();
+        let sql = "SELECT id FROM mailboxes WHERE name_key = ?1";
+        let id = self.conn().query_row(sql, [key], |row| row.get(0));
+        Ok(id.optional()?)
     }
 
     pub fn list_messages(&self, mailbox_id: Option<i64>) -> Result<Vec<MessageSummary>, CoreError> {
@@ -507,6 +524,33 @@ impl Store {
         }
         tx.commit()?;
         Ok(deleted > 0)
+    }
+
+    /// `None` until agent access is first turned on.
+    pub fn agent_settings(&self) -> Result<Option<AgentSettings>, CoreError> {
+        let conn = self.conn();
+        let (Some(enabled), Some(port), Some(token)) = (
+            setting(&conn, "agent_access")?,
+            setting(&conn, "agent_port")?,
+            setting(&conn, "agent_token")?,
+        ) else {
+            return Ok(None);
+        };
+        Ok(Some(AgentSettings {
+            enabled,
+            port,
+            token,
+        }))
+    }
+
+    pub fn save_agent_settings(&self, settings: &AgentSettings) -> Result<(), CoreError> {
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        save_setting(&tx, "agent_access", settings.enabled)?;
+        save_setting(&tx, "agent_port", settings.port)?;
+        save_setting(&tx, "agent_token", &settings.token)?;
+        tx.commit()?;
+        Ok(())
     }
 
     /// How many messages a limit would delete.

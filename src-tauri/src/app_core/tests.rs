@@ -9,6 +9,7 @@ use std::{
 };
 
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine};
+use serde_json::{json, Value};
 use tempfile::TempDir;
 use tokio::{
     io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
@@ -17,8 +18,8 @@ use tokio::{
 };
 
 use super::{
-    smtp::MAX_MESSAGE_SIZE, Appearance, Attachment, CheckedLink, Core, CoreError, EventSink,
-    LinkResult, Message, MessageSummary, Place, Resource, ServerState, Settings,
+    mcp, smtp::MAX_MESSAGE_SIZE, AgentAccess, Appearance, Attachment, CheckedLink, Core, CoreError,
+    EventSink, LinkResult, Message, MessageSummary, Place, Resource, ServerState, Settings,
 };
 
 const REPLY_TIMEOUT: Duration = Duration::from_secs(5);
@@ -52,6 +53,7 @@ impl EventSink for Recorder {
 struct Harness {
     core: Core,
     port: u16,
+    agent_port: u16,
     recorder: Arc<Recorder>,
     data_dir: TempDir,
 }
@@ -62,15 +64,16 @@ impl Harness {
     }
 
     async fn start_in(data_dir: TempDir) -> Self {
-        let port = free_port();
+        let (port, agent_port) = (free_port(), free_port());
         let recorder = Arc::new(Recorder::default());
-        let core = Core::start(data_dir.path(), port, recorder.clone())
+        let core = Core::start(data_dir.path(), port, agent_port, recorder.clone())
             .await
             .unwrap();
         assert_eq!(core.server_state(), ServerState::Listening { port });
         Self {
             core,
             port,
+            agent_port,
             recorder,
             data_dir,
         }
@@ -394,9 +397,14 @@ async fn refuses_a_port_held_on_all_interfaces() {
     let (_other_app, port) = hold_port();
     let data_dir = tempfile::tempdir().unwrap();
 
-    let core = Core::start(data_dir.path(), port, Arc::new(Recorder::default()))
-        .await
-        .unwrap();
+    let core = Core::start(
+        data_dir.path(),
+        port,
+        free_port(),
+        Arc::new(Recorder::default()),
+    )
+    .await
+    .unwrap();
 
     assert_taken(&core.server_state(), port);
 }
@@ -534,9 +542,14 @@ async fn moves_to_another_port_and_remembers_it() {
     let Harness { core, data_dir, .. } = harness;
     drop((client, core));
     wait_until_closed(new_port).await;
-    let core = Core::start(data_dir.path(), free_port(), Arc::new(Recorder::default()))
-        .await
-        .unwrap();
+    let core = Core::start(
+        data_dir.path(),
+        free_port(),
+        free_port(),
+        Arc::new(Recorder::default()),
+    )
+    .await
+    .unwrap();
     assert_eq!(core.server_state(), listening);
 }
 
@@ -558,9 +571,14 @@ async fn keeps_the_old_port_when_the_new_one_is_unusable() {
 async fn retries_a_port_after_the_other_app_quits() {
     let (other_app, port) = hold_port();
     let data_dir = tempfile::tempdir().unwrap();
-    let core = Core::start(data_dir.path(), port, Arc::new(Recorder::default()))
-        .await
-        .unwrap();
+    let core = Core::start(
+        data_dir.path(),
+        port,
+        free_port(),
+        Arc::new(Recorder::default()),
+    )
+    .await
+    .unwrap();
     assert_taken(&core.change_port(port).await.unwrap(), port);
 
     drop(other_app);
@@ -1033,7 +1051,9 @@ async fn the_test_email_needs_a_listening_server() {
     let (_other_app, port) = hold_port();
     let data_dir = tempfile::tempdir().unwrap();
     let recorder = Arc::new(Recorder::default());
-    let core = Core::start(data_dir.path(), port, recorder).await.unwrap();
+    let core = Core::start(data_dir.path(), port, free_port(), recorder)
+        .await
+        .unwrap();
 
     let result = core.send_test_email().await;
 
@@ -1379,6 +1399,527 @@ async fn gives_up_on_a_silent_link() {
     assert_eq!(start.elapsed().as_secs_f64().round(), 10.0);
     let reason = "no reply within 10 seconds".to_owned();
     assert_eq!(checked[0].result, LinkResult::Unreachable { reason });
+}
+
+/// Talks to the MCP endpoint over plain HTTP, as an agent would.
+struct Agent {
+    http: reqwest::Client,
+    url: String,
+    token: String,
+}
+
+impl Agent {
+    /// Turns agent access on.
+    async fn connect(harness: &Harness) -> Self {
+        let access = harness.core.set_agent_access(true).await.unwrap().unwrap();
+        Self::new(&access)
+    }
+
+    fn new(access: &AgentAccess) -> Self {
+        let ServerState::Listening { port } = access.server else {
+            panic!("the endpoint is not listening: {:?}", access.server);
+        };
+        Self {
+            http: reqwest::Client::new(),
+            url: format!("http://127.0.0.1:{port}/mcp"),
+            token: access.token.clone(),
+        }
+    }
+
+    fn request(&self, tool: &str, arguments: Value) -> reqwest::RequestBuilder {
+        let call = json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": { "name": tool, "arguments": arguments },
+        });
+        self.http
+            .post(&self.url)
+            .timeout(REPLY_TIMEOUT)
+            .header("Accept", "application/json, text/event-stream")
+            .header("Content-Type", "application/json")
+            .body(call.to_string())
+    }
+
+    async fn send(&self, tool: &str, arguments: Value) -> reqwest::Result<reqwest::Response> {
+        let request = self.request(tool, arguments);
+        request.bearer_auth(&self.token).send().await
+    }
+
+    async fn result(&self, tool: &str, arguments: Value) -> Value {
+        let response = self.send(tool, arguments).await.unwrap();
+        assert_eq!(response.status(), 200);
+        let reply: Value = serde_json::from_str(&response.text().await.unwrap()).unwrap();
+        reply["result"].clone()
+    }
+
+    async fn call(&self, tool: &str, arguments: Value) -> Value {
+        let result = self.result(tool, arguments).await;
+        assert_ne!(result["isError"], true, "{result}");
+        result["structuredContent"].clone()
+    }
+
+    async fn error(&self, tool: &str, arguments: Value) -> String {
+        let result = self.result(tool, arguments).await;
+        assert_eq!(result["isError"], true, "{result}");
+        result["content"][0]["text"].as_str().unwrap().to_owned()
+    }
+}
+
+#[tokio::test]
+async fn agents_are_kept_out_until_access_is_on() {
+    let harness = Harness::start().await;
+    assert_eq!(harness.core.agent_access(), None);
+    assert_eq!(harness.core.move_agent_port().await.unwrap(), None);
+    assert!(TcpStream::connect(("127.0.0.1", harness.agent_port))
+        .await
+        .is_err());
+
+    harness.fill(&["Shop", "Blog", "Shop"]).await;
+    let agent = Agent::connect(&harness).await;
+
+    let expected = json!({ "mailboxes": [
+        { "name": "Blog", "unread": 1 },
+        { "name": "Shop", "unread": 2 },
+    ]});
+    assert_eq!(agent.call("list_mailboxes", json!({})).await, expected);
+}
+
+#[tokio::test]
+async fn refuses_requests_that_an_agent_would_not_send() {
+    let harness = Harness::start().await;
+    harness.fill(&["Shop"]).await;
+    let agent = Agent::connect(&harness).await;
+    let request = || agent.request("list_mailboxes", json!({}));
+    let with_token = || request().bearer_auth(&agent.token);
+
+    let refused = [
+        ("no token", request(), 401),
+        ("wrong token", request().bearer_auth("wrong"), 401),
+        (
+            "a web page",
+            with_token().header("Origin", "https://evil.test"),
+            403,
+        ),
+        (
+            "a page served from this Mac",
+            with_token().header("Origin", "http://localhost:3000"),
+            403,
+        ),
+        (
+            "another host",
+            with_token().header("Host", "evil.test"),
+            403,
+        ),
+    ];
+
+    for (sender, request, status) in refused {
+        let response = request.send().await.unwrap();
+        assert_eq!(response.status(), status, "{sender}");
+        let body = response.text().await.unwrap();
+        assert!(!body.contains("Shop"), "{sender} got {body}");
+    }
+}
+
+#[tokio::test]
+async fn turning_access_off_closes_open_connections() {
+    let harness = Harness::start().await;
+    let access = harness.core.set_agent_access(true).await.unwrap().unwrap();
+    let port = access.server.port();
+    let mut open = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+    let request = b"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n";
+    open.write_all(request).await.unwrap();
+    let mut reply = [0; 12];
+    open.read_exact(&mut reply).await.unwrap();
+    assert_eq!(&reply, b"HTTP/1.1 401");
+
+    assert_eq!(harness.core.set_agent_access(false).await.unwrap(), None);
+
+    let mut rest = Vec::new();
+    let closed = timeout(REPLY_TIMEOUT, open.read_to_end(&mut rest)).await;
+    assert!(closed.is_ok(), "the connection is still open");
+    wait_until_closed(port).await;
+    let harness = harness.restart().await;
+    assert_eq!(harness.core.agent_access(), None);
+}
+
+#[tokio::test]
+async fn agent_access_survives_a_restart_and_a_pause() {
+    let harness = Harness::start().await;
+    let access = harness.core.set_agent_access(true).await.unwrap();
+    let port = access.as_ref().unwrap().server.port();
+    assert_eq!(port, harness.agent_port);
+
+    harness.core.set_agent_access(false).await.unwrap();
+    wait_until_closed(port).await;
+    assert_eq!(harness.core.set_agent_access(true).await.unwrap(), access);
+
+    let Harness { core, data_dir, .. } = harness;
+    drop(core);
+    wait_until_closed(port).await;
+    let harness = Harness::start_in(data_dir).await;
+    assert_eq!(harness.core.agent_access(), access);
+    let agent = Agent::new(&access.unwrap());
+    agent.call("list_mailboxes", json!({})).await;
+}
+
+#[tokio::test]
+async fn a_taken_agent_port_is_reported_until_the_user_moves_it() {
+    let harness = Harness::start().await;
+    let (other_app, taken) = hold_port();
+    let Harness { core, data_dir, .. } = harness;
+    drop(core);
+    let recorder = Arc::new(Recorder::default());
+    let smtp_port = free_port();
+    let core = Core::start(data_dir.path(), smtp_port, taken, recorder)
+        .await
+        .unwrap();
+
+    // The first time, no agent knows the port yet, so another one will do.
+    let first = core.set_agent_access(true).await.unwrap().unwrap();
+    let port = first.server.port();
+    assert!(port > taken);
+    Agent::new(&first).call("list_mailboxes", json!({})).await;
+    drop(other_app);
+
+    // From then on, agents hold the address, so the endpoint stays there.
+    core.set_agent_access(false).await.unwrap();
+    wait_until_closed(port).await;
+    let other_app = std::net::TcpListener::bind(("::", port)).unwrap();
+    for _ in 0..2 {
+        let access = core.set_agent_access(true).await.unwrap().unwrap();
+        assert_taken(&access.server, port);
+    }
+    Client::connect(smtp_port).await;
+
+    let moved = core.move_agent_port().await.unwrap().unwrap();
+    assert!(moved.server.port() > port);
+    assert_eq!(moved.token, first.token);
+    Agent::new(&moved).call("list_mailboxes", json!({})).await;
+    drop(other_app);
+}
+
+#[tokio::test]
+async fn retries_a_taken_agent_port() {
+    let harness = Harness::start().await;
+    let access = harness.core.set_agent_access(true).await.unwrap().unwrap();
+    harness.core.set_agent_access(false).await.unwrap();
+    let port = access.server.port();
+    wait_until_closed(port).await;
+    let other_app = std::net::TcpListener::bind(("::", port)).unwrap();
+    let taken = harness.core.set_agent_access(true).await.unwrap().unwrap();
+    assert_taken(&taken.server, port);
+
+    drop(other_app);
+    wait_until_closed(port).await;
+
+    let retried = harness.core.set_agent_access(true).await.unwrap();
+    assert_eq!(retried, Some(access));
+}
+
+fn subjects(found: &Value) -> Vec<&str> {
+    let messages = found["messages"].as_array().unwrap().iter();
+    messages.map(|m| m["subject"].as_str().unwrap()).collect()
+}
+
+#[tokio::test]
+async fn agents_search_by_project_and_text() {
+    let harness = Harness::start().await;
+    for (project, subject) in [("Shop", "One"), ("Shop", "Two"), ("Blog", "Three")] {
+        let mut client = Client::connect(harness.port).await;
+        client.login(project, "").await;
+        let sent = format!("From: app@example.test\r\nSubject: {subject}\r\n\r\nHello\r\n");
+        client.send(&["a@example.test"], &sent).await;
+    }
+    let agent = Agent::connect(&harness).await;
+
+    let all = agent.call("search_messages", json!({})).await;
+    assert_eq!(subjects(&all), ["Three", "Two", "One"]);
+
+    let shop = json!({ "mailbox": " SHOP ", "limit": 1 });
+    let newest = agent.call("search_messages", shop).await;
+    let summary = harness.core.search(None, "two").unwrap().remove(0);
+    let expected = json!({ "total": 2, "messages": [{
+        "id": summary.id,
+        "mailbox": "Shop",
+        "sender": summary.sender,
+        "recipients": { "total": 1, "items": ["a@example.test"] },
+        "subject": "Two",
+        "received_at": summary.received_at,
+    }]});
+    assert_eq!(newest, expected);
+
+    let text = json!({ "mailbox": "shop", "text": "hello one" });
+    let found = agent.call("search_messages", text).await;
+    assert_eq!(subjects(&found), ["One"]);
+
+    let unknown = json!({ "mailbox": "shpo" });
+    let error = agent.error("search_messages", unknown).await;
+    assert!(error.contains("\"shpo\"") && error.contains("MAIL_USERNAME"));
+}
+
+#[tokio::test]
+async fn a_search_returns_a_limited_number_of_messages() {
+    let harness = Harness::start().await;
+    let mut client = Client::connect(harness.port).await;
+    for _ in 0..101 {
+        client.send(&["a@example.test"], HELLO).await;
+    }
+    let agent = Agent::connect(&harness).await;
+
+    for (arguments, returned) in [(json!({}), 20), (json!({ "limit": 5000 }), 100)] {
+        let found = agent.call("search_messages", arguments).await;
+        assert_eq!(found["total"], 101);
+        assert_eq!(subjects(&found).len(), returned);
+    }
+}
+
+#[tokio::test]
+async fn agents_read_a_message_and_leave_it_unread() {
+    let harness = Harness::start().await;
+    let mut client = Client::connect(harness.port).await;
+    client.login("Shop", "").await;
+    let html = "<a href='https://shop.test/reset'>Reset</a>";
+    let sent = format!(
+        "To: ann@example.test\r\nX-Order: 7\r\n{}",
+        mixed(&[
+            attachment("Content-Type: text/plain", "Reset it here"),
+            attachment("Content-Type: text/html", html),
+            attachment(
+                "Content-Type: application/pdf\r\nContent-Disposition: attachment; filename=a.pdf",
+                "PDF",
+            ),
+        ])
+    );
+    client
+        .send(&["ann@example.test", "bcc@example.test"], &sent)
+        .await;
+    let agent = Agent::connect(&harness).await;
+    let id = harness.newest().summary.id;
+
+    let message = agent.call("read_message", json!({ "id": id })).await;
+
+    assert_eq!(message["id"], id);
+    assert_eq!(message["mailbox"], "Shop");
+    assert_eq!(message["envelope_from"], "app@example.test");
+    let hidden = json!({ "total": 1, "items": ["bcc@example.test"] });
+    assert_eq!(message["hidden_recipients"], hidden);
+    let order = json!({ "name": "X-Order", "value": "7" });
+    assert!(message["headers"]["items"]
+        .as_array()
+        .unwrap()
+        .contains(&order));
+    let text = message["text"]["content"].as_str().unwrap();
+    assert_eq!(text.trim(), "Reset it here");
+    let link = json!([{ "text": "Reset", "url": "https://shop.test/reset" }]);
+    assert_eq!(message["links"]["items"], link);
+    let file = json!([{ "name": "a.pdf", "content_type": "application/pdf", "size": 3 }]);
+    assert_eq!(message["attachments"]["items"], file);
+    assert_eq!(message["html"], Value::Null);
+    assert_eq!(message["has_html"], true);
+
+    let with_html = json!({ "id": id, "include_html": true });
+    let message = agent.call("read_message", with_html).await;
+    assert_eq!(
+        message["html"]["content"].as_str().unwrap().trim_end(),
+        html
+    );
+
+    assert_eq!(harness.unread(), [("Shop".to_owned(), 1)]);
+    harness.core.delete_message(id).unwrap();
+    let error = agent.error("read_message", json!({ "id": id })).await;
+    assert!(error.contains("deleted"), "{error}");
+}
+
+#[tokio::test]
+async fn a_long_body_is_cut_and_says_so() {
+    let harness = Harness::start().await;
+    let line = format!("{}\r\n", "é".repeat(100));
+    let body = line.repeat(500);
+    let sent = format!("Content-Type: text/html; charset=utf-8\r\n\r\n{body}");
+    let mut client = Client::connect(harness.port).await;
+    client.send(&["a@example.test"], &sent).await;
+    let agent = Agent::connect(&harness).await;
+    let id = harness.newest().summary.id;
+
+    let message = agent.call("read_message", json!({ "id": id })).await;
+
+    let full_length = harness.newest().html.unwrap().chars().count();
+    assert!(full_length > 40_000);
+    let html = &message["html"];
+    assert_eq!(html["content"].as_str().unwrap().chars().count(), 40_000);
+    assert_eq!(html["is_cut"], true);
+    assert_eq!(html["full_length"], full_length);
+}
+
+/// Makes every read of the database wait until this is dropped, for up to the
+/// 5 seconds that SQLite retries.
+fn hold_database(harness: &Harness) -> rusqlite::Connection {
+    let database = harness.database();
+    database.execute_batch("BEGIN EXCLUSIVE").unwrap();
+    database
+}
+
+/// Enough for a request to reach its tool.
+const TOOL_START: Duration = Duration::from_millis(200);
+
+#[tokio::test]
+async fn agents_stay_out_even_if_turning_access_off_is_not_saved() {
+    let harness = Harness::start().await;
+    let agent = Agent::connect(&harness).await;
+    let database = harness.database();
+    database.execute_batch("DROP TABLE settings").unwrap();
+
+    let result = harness.core.set_agent_access(false).await;
+
+    assert!(matches!(result, Err(CoreError::AgentsOffNotSaved(_))));
+    assert_eq!(harness.core.agent_access(), None);
+    assert!(agent.send("list_mailboxes", json!({})).await.is_err());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn turning_access_off_ends_a_running_read() {
+    let harness = Harness::start().await;
+    let agent = Agent::connect(&harness).await;
+    let database = hold_database(&harness);
+    let reading = tokio::spawn(async move { agent.send("list_mailboxes", json!({})).await });
+    tokio::time::sleep(TOOL_START).await;
+    assert!(!reading.is_finished());
+
+    let core = Arc::new(harness.core);
+    let turning_off = tokio::spawn({
+        let core = core.clone();
+        async move { core.set_agent_access(false).await }
+    });
+
+    // The database is still held, so the read has not ended by itself.
+    let ended = timeout(Duration::from_secs(1), reading).await;
+    assert!(ended.expect("the agent still waits").unwrap().is_err());
+    drop(database);
+    assert_eq!(turning_off.await.unwrap().unwrap(), None);
+}
+
+#[tokio::test]
+async fn a_slow_read_does_not_hold_up_smtp() {
+    let harness = Harness::start().await;
+    let agent = Agent::connect(&harness).await;
+    let database = hold_database(&harness);
+    let reading = tokio::spawn(async move { agent.send("list_mailboxes", json!({})).await });
+    tokio::time::sleep(TOOL_START).await;
+
+    let greeted = timeout(Duration::from_secs(1), Client::connect(harness.port)).await;
+
+    assert!(greeted.is_ok() && !reading.is_finished());
+    drop(database);
+    assert_eq!(reading.await.unwrap().unwrap().status(), 200);
+}
+
+#[tokio::test]
+async fn idle_agent_connections_close_and_free_their_place() {
+    let harness = Harness::start().await;
+    let agent = Agent::connect(&harness).await;
+    let mut idle = Vec::new();
+    for _ in 0..mcp::MAX_CONNECTIONS {
+        let address = ("127.0.0.1", harness.agent_port);
+        idle.push(TcpStream::connect(address).await.unwrap());
+    }
+    let mut waiting = Box::pin(agent.send("list_mailboxes", json!({})));
+    let early = timeout(Duration::from_millis(300), &mut waiting).await;
+    assert!(early.is_err(), "the limit let another connection in");
+    Client::connect(harness.port).await;
+
+    drop(idle.pop());
+    assert_eq!(waiting.await.unwrap().status(), 200);
+
+    tokio::time::pause();
+    tokio::time::advance(mcp::IDLE_TIMEOUT).await;
+    tokio::time::resume();
+    let mut rest = Vec::new();
+    for connection in &mut idle {
+        let closed = timeout(REPLY_TIMEOUT, connection.read_to_end(&mut rest)).await;
+        closed.expect("an idle connection is still open").unwrap();
+    }
+}
+
+#[tokio::test]
+async fn only_this_mac_can_connect() {
+    let harness = Harness::start().await;
+    harness.core.set_agent_access(true).await.unwrap();
+
+    for port in [harness.port, harness.agent_port] {
+        // macOS allows this beside a loopback listener, and refuses it beside
+        // one that listens on every interface.
+        let everywhere = std::net::TcpListener::bind(("0.0.0.0", port));
+        assert!(everywhere.is_ok(), "port {port} is open to the network");
+    }
+}
+
+#[tokio::test]
+async fn a_replaced_token_stops_working() {
+    let harness = Harness::start().await;
+    assert_eq!(harness.core.replace_agent_token().await.unwrap(), None);
+    let old = Agent::connect(&harness).await;
+    old.call("list_mailboxes", json!({})).await;
+
+    let access = harness.core.replace_agent_token().await.unwrap().unwrap();
+
+    let refused = old.send("list_mailboxes", json!({})).await.unwrap();
+    assert_eq!(refused.status(), 401);
+    let new = Agent::new(&access);
+    assert_eq!(new.url, old.url);
+    new.call("list_mailboxes", json!({})).await;
+
+    harness.core.set_agent_access(false).await.unwrap();
+    wait_until_closed(harness.agent_port).await;
+    let saved = harness.core.set_agent_access(true).await.unwrap();
+    assert_eq!(saved, Some(access));
+}
+
+#[tokio::test]
+async fn long_lists_and_values_are_cut() {
+    let harness = Harness::start().await;
+    let recipients: Vec<_> = (0..30).map(|n| format!("{n}@example.test")).collect();
+    let recipients: Vec<_> = recipients.iter().map(String::as_str).collect();
+    let long = "x".repeat(5_000);
+    let links = "<a href='http://a.test/'>Go</a>".repeat(150);
+    let sent = format!(
+        "Content-Type: text/html\r\nX-Long: {long}\r\n\r\n\
+         <a href='http://a.test/{long}'>{long}</a>\r\n{links}\r\n"
+    );
+    let mut client = Client::connect(harness.port).await;
+    client.send(&recipients, &sent).await;
+    let agent = Agent::connect(&harness).await;
+    let id = harness.newest().summary.id;
+
+    let message = agent.call("read_message", json!({ "id": id })).await;
+
+    let returned = |name: &str| {
+        let items = message[name]["items"].as_array().unwrap().len();
+        (message[name]["total"].as_i64().unwrap(), items)
+    };
+    assert_eq!(returned("recipients"), (30, 20));
+    assert_eq!(returned("links"), (151, 100));
+    let headers = message["headers"]["items"].as_array().unwrap();
+    let header = headers.iter().find(|h| h["name"] == "X-Long").unwrap();
+    let link = &message["links"]["items"][0];
+    for value in [&header["value"], &link["text"], &link["url"]] {
+        let value = value.as_str().unwrap();
+        assert_eq!(value.chars().count(), 2_001);
+        assert!(value.ends_with('…'));
+    }
+}
+
+#[tokio::test]
+async fn refuses_a_search_with_too_many_words() {
+    let harness = Harness::start().await;
+    let agent = Agent::connect(&harness).await;
+
+    let most = json!({ "text": "a ".repeat(20) });
+    agent.call("search_messages", most).await;
+
+    let too_many = json!({ "text": "a ".repeat(21) });
+    let error = agent.error("search_messages", too_many).await;
+    assert!(error.contains("20 words"), "{error}");
 }
 
 #[tokio::test]

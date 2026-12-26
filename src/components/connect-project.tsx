@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { CheckSwap } from "@/components/check-swap";
-import { CopyButton } from "@/components/copy-button";
+import { CopyBlock } from "@/components/copy-block";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useJustDone } from "@/hooks/use-just-done";
@@ -41,12 +41,7 @@ export function ConnectProject() {
       </div>
       <div className="space-y-1.5">
         <p>Paste these lines into the project's .env file:</p>
-        <div className="relative">
-          <pre className="overflow-x-auto rounded-md border bg-muted/40 px-2.5 py-3 pr-24 font-mono text-xs select-text">
-            {lines}
-          </pre>
-          <CopyButton text={lines} className="absolute top-2 right-2" />
-        </div>
+        <CopyBlock text={lines} />
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <Button
