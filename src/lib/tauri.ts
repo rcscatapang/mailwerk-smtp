@@ -139,14 +139,51 @@ export interface Message extends MessageSummary {
   /** Recipients that the To and Cc headers do not name, such as Bcc. */
   hiddenRecipients: string[];
   messageId: string | null;
+  /** The Date header, in ISO 8601. */
+  sentAt: string | null;
+  /** The To header, with names. */
+  to: string[];
+  /** The Cc header, with names. */
+  cc: string[];
+  /** The Reply-To header, with names. */
+  replyTo: string[];
   size: number;
   text: string | null;
   html: string | null;
   headers: Header[];
   attachments: Attachment[];
   links: Link[];
+  /** The links of the List-Unsubscribe header. "Check links" skips them. */
+  unsubscribeLinks: string[];
+  checks: Checks;
   /** `null` for mail stored before Mailwerk kept it. */
   conversation: string | null;
+}
+
+export interface Checks {
+  problems: Problem[];
+  unsupportedFeatures: Feature[];
+  /** The date of the client data, such as "2026-09-16". */
+  supportUpdated: string;
+}
+
+export interface Problem {
+  /** A note is fine in some emails, or during local development. */
+  level: "warning" | "note";
+  title: string;
+  advice: string;
+  /** Empty when the whole message has the problem. */
+  examples: string[];
+}
+
+/** HTML or CSS that at least one email client does not support. */
+export interface Feature {
+  title: string;
+  /** Its page on caniemail.com. */
+  url: string;
+  advice: string;
+  /** Such as "Gmail" or "Outlook (classic Windows)". */
+  unsupported: string[];
 }
 
 export interface Link {

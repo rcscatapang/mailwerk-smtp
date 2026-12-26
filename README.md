@@ -23,9 +23,11 @@ A macOS menubar app that catches email from local development. Your app sends to
 - An HTML preview with the remote images, web fonts, and embedded images a customer would see. Links open in your browser. A setting blocks remote content.
 - Desktop and mobile widths for the preview, so you can see an email's phone layout.
 - Text, HTML source, header, and raw source views, each with a copy button. "Details" shows every recipient, including Bcc.
+- To, Cc, Bcc, and Reply-To, each on its own line.
 - The SMTP conversation of each message, with the login hidden.
 - The reason when an app fails to send, such as TLS being on or a message over 25 MB. These reports are cleared when Mailwerk quits.
-- A list of the links in a message. "Check links" requests each one and shows whether it works. Nothing is requested before you press it.
+- Checks for common mistakes, such as a missing text version, a link that shows one site and opens another, or an address that works only on your computer. They also list the HTML and CSS that Gmail, Outlook, or Apple Mail does not support, with data from [Can I email](https://www.caniemail.com). The checks send no requests.
+- A list of the links in a message. "Check links" requests each one and shows whether it works. Nothing is requested before you press it. It never requests the links of the List-Unsubscribe header, which are listed too.
 - Attachments can be saved, and any message can be saved as an `.eml` file.
 - Coding agents such as Claude Code can list mailboxes, search messages, and read a message over MCP. This is off until you turn it on in Settings, which shows the command to connect Claude Code.
 - Messages are kept after a restart.
@@ -89,6 +91,8 @@ npm run build
 npm test
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
+
+To update the email client data in `client_support.json`, run `npm run update-client-support`.
 
 ## License
 

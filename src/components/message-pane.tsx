@@ -138,7 +138,13 @@ function MessageHeader({ message, onDelete }: MessageHeaderProps) {
             {formatFullTime(message.receivedAt)}
           </time>
         </div>
-        <p className="truncate">To {message.recipients.join(", ")}</p>
+        {message.sentAt && isFarFrom(message.sentAt, message.receivedAt) && (
+          <p>Date header {formatFullTime(message.sentAt)}</p>
+        )}
+        <People label="To" people={message.to} />
+        <People label="Cc" people={message.cc} />
+        <People label="Bcc" people={message.hiddenRecipients} />
+        <People label="Reply-To" people={message.replyTo} />
       </div>
       {save.isError && save.variables === message.id && (
         <p role="alert" className="px-4 pt-2 text-xs text-destructive">
@@ -147,6 +153,22 @@ function MessageHeader({ message, onDelete }: MessageHeaderProps) {
       )}
       {showDetails && <Details message={message} />}
     </header>
+  );
+}
+
+/** Sending takes a moment, so a small difference is no mistake. */
+function isFarFrom(sentAt: string, receivedAt: string): boolean {
+  const difference = Date.parse(receivedAt) - Date.parse(sentAt);
+  return Math.abs(difference) > 60_000;
+}
+
+function People({ label, people }: { label: string; people: string[] }) {
+  if (people.length === 0) return null;
+  const names = people.join(", ");
+  return (
+    <p className="truncate" title={names}>
+      {label} <bdi>{names}</bdi>
+    </p>
   );
 }
 
@@ -171,6 +193,8 @@ function Details({ message }: { message: Message }) {
           ))}
         </ul>
       </dd>
+      <dt>Date header</dt>
+      <dd>{message.sentAt ? formatFullTime(message.sentAt) : "(none)"}</dd>
       <dt>Message-ID</dt>
       <dd>{message.messageId ?? "(none)"}</dd>
       <dt>Size</dt>

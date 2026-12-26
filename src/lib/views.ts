@@ -6,7 +6,8 @@ export const VIEWS = [
   { id: "headers", label: "Headers", shortcut: "4" },
   { id: "raw", label: "Raw", shortcut: "5" },
   { id: "links", label: "Links", shortcut: "6" },
-  { id: "smtp", label: "SMTP", shortcut: "7" },
+  { id: "checks", label: "Checks", shortcut: "7" },
+  { id: "smtp", label: "SMTP", shortcut: "8" },
 ] as const;
 
 export type View = (typeof VIEWS)[number]["id"];

@@ -4,8 +4,10 @@
 //! Nothing in here knows about Tauri. The shell passes in an [`EventSink`] and
 //! calls the methods on [`Core`].
 
+mod checks;
 mod failed_sends;
 mod file_name;
+mod html_features;
 mod links;
 mod mcp;
 mod mime;
@@ -36,6 +38,7 @@ use tokio::{
     time::timeout,
 };
 
+pub use checks::{Checks, Feature, Level, Problem};
 pub use failed_sends::FailedSend;
 use failed_sends::FailedSends;
 pub use links::{CheckedLink, Link, LinkResult};

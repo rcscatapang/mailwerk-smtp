@@ -1,0 +1,2239 @@
+{
+  "license": "MIT License\n\nCopyright (c) 2019 Rémi Parmentier\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.",
+  "updated": "2026-09-16",
+  "features": [
+    {
+      "title": "accent-color",
+      "url": "https://www.caniemail.com/features/css-accent-color/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:accent-color"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "align-items",
+      "url": "https://www.caniemail.com/features/css-align-items/",
+      "advice": "Lay the email out with tables, which every client supports.",
+      "keys": [
+        "property:align-items"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "animation",
+      "url": "https://www.caniemail.com/features/css-animation/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:animation"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "aspect-ratio",
+      "url": "https://www.caniemail.com/features/css-aspect-ratio/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:aspect-ratio"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "@font-face",
+      "url": "https://www.caniemail.com/features/css-at-font-face/",
+      "advice": "Name a common font, such as Arial, after the web font.",
+      "keys": [
+        "at:font-face"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (Mac, web, iOS, Android)"
+      ]
+    },
+    {
+      "title": "@import",
+      "url": "https://www.caniemail.com/features/css-at-import/",
+      "advice": "Put the CSS itself in a <style> element.",
+      "keys": [
+        "at:import"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (Mac, web, iOS, Android)"
+      ]
+    },
+    {
+      "title": "@keyframes",
+      "url": "https://www.caniemail.com/features/css-at-keyframes/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "at:keyframes"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "@media (-webkit-device-pixel-ratio)",
+      "url": "https://www.caniemail.com/features/css-at-media-device-pixel-ratio/",
+      "advice": "Put the styles that matter in style attributes, so the email still works without this rule.",
+      "keys": [
+        "media:-webkit-device-pixel-ratio"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "@media (hover), @media (any-hover)",
+      "url": "https://www.caniemail.com/features/css-at-media-hover/",
+      "advice": "Put the styles that matter in style attributes, so the email still works without this rule.",
+      "keys": [
+        "media:hover",
+        "media:any-hover"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "@media (orientation)",
+      "url": "https://www.caniemail.com/features/css-at-media-orientation/",
+      "advice": "Put the styles that matter in style attributes, so the email still works without this rule.",
+      "keys": [
+        "media:orientation"
+      ],
+      "unsupported": [
+        "Gmail (iOS)",
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "@media (prefers-color-scheme)",
+      "url": "https://www.caniemail.com/features/css-at-media-prefers-color-scheme/",
+      "advice": "Put the styles that matter in style attributes, so the email still works without this rule.",
+      "keys": [
+        "media:prefers-color-scheme"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "@media (prefers-reduced-motion)",
+      "url": "https://www.caniemail.com/features/css-at-media-prefers-reduced-motion/",
+      "advice": "Put the styles that matter in style attributes, so the email still works without this rule.",
+      "keys": [
+        "media:prefers-reduced-motion"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "@media",
+      "url": "https://www.caniemail.com/features/css-at-media/",
+      "advice": "Put the styles that matter in style attributes, so the email still works without this rule.",
+      "keys": [
+        "at:media"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "@supports",
+      "url": "https://www.caniemail.com/features/css-at-supports/",
+      "advice": "Put the styles that matter in style attributes, so the email still works without this rule.",
+      "keys": [
+        "at:supports"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "backdrop-filter",
+      "url": "https://www.caniemail.com/features/css-backdrop-filter/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:backdrop-filter"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows, web, iOS, Android)"
+      ]
+    },
+    {
+      "title": "background-blend-mode",
+      "url": "https://www.caniemail.com/features/css-background-blend-mode/",
+      "advice": "Set a background color too, so the text stays readable.",
+      "keys": [
+        "property:background-blend-mode"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "background-clip",
+      "url": "https://www.caniemail.com/features/css-background-clip/",
+      "advice": "Set a background color too, so the text stays readable.",
+      "keys": [
+        "property:background-clip"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "background-image",
+      "url": "https://www.caniemail.com/features/css-background-image/",
+      "advice": "Set a background color too, so the text stays readable.",
+      "keys": [
+        "property:background-image"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "background-origin",
+      "url": "https://www.caniemail.com/features/css-background-origin/",
+      "advice": "Set a background color too, so the text stays readable.",
+      "keys": [
+        "property:background-origin"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "background-position",
+      "url": "https://www.caniemail.com/features/css-background-position/",
+      "advice": "Set a background color too, so the text stays readable.",
+      "keys": [
+        "property:background-position"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "background-repeat",
+      "url": "https://www.caniemail.com/features/css-background-repeat/",
+      "advice": "Set a background color too, so the text stays readable.",
+      "keys": [
+        "property:background-repeat"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "background-size",
+      "url": "https://www.caniemail.com/features/css-background-size/",
+      "advice": "Set a background color too, so the text stays readable.",
+      "keys": [
+        "property:background-size"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "block-size & inline-size",
+      "url": "https://www.caniemail.com/features/css-block-inline-size/",
+      "advice": "Use the left, right, top, bottom, width, or height version.",
+      "keys": [
+        "property:block-size",
+        "property:inline-size"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "border-image",
+      "url": "https://www.caniemail.com/features/css-border-image/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:border-image"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "border-inline & border-block individual logical properties",
+      "url": "https://www.caniemail.com/features/css-border-inline-block-individual/",
+      "advice": "Use the left, right, top, bottom, width, or height version.",
+      "keys": [
+        "property:border-inline-start",
+        "property:border-inline-end",
+        "property:border-block-start",
+        "property:border-block-end"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "border-inline & border-block longhand properties",
+      "url": "https://www.caniemail.com/features/css-border-inline-block-longhand/",
+      "advice": "Use the left, right, top, bottom, width, or height version.",
+      "keys": [
+        "property:border-inline-width",
+        "property:border-inline-style",
+        "property:border-inline-color",
+        "property:border-block-width",
+        "property:border-block-style",
+        "property:border-block-color"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "border-inline & border-block",
+      "url": "https://www.caniemail.com/features/css-border-inline-block/",
+      "advice": "Use the left, right, top, bottom, width, or height version.",
+      "keys": [
+        "property:border-inline",
+        "property:border-block"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "border-radius logical properties",
+      "url": "https://www.caniemail.com/features/css-border-radius-logical/",
+      "advice": "Use the left, right, top, bottom, width, or height version.",
+      "keys": [
+        "property:border-start-start-radius",
+        "property:border-start-end-radius",
+        "property:border-end-start-radius",
+        "property:border-end-end-radius"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "border-radius",
+      "url": "https://www.caniemail.com/features/css-border-radius/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:border-radius"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "border-spacing",
+      "url": "https://www.caniemail.com/features/css-border-spacing/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:border-spacing"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows, Mac)"
+      ]
+    },
+    {
+      "title": "box-shadow",
+      "url": "https://www.caniemail.com/features/css-box-shadow/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:box-shadow"
+      ],
+      "unsupported": [
+        "Gmail (web)",
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "box-sizing",
+      "url": "https://www.caniemail.com/features/css-box-sizing/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:box-sizing"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "caption-side",
+      "url": "https://www.caniemail.com/features/css-caption-side/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:caption-side"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "clear",
+      "url": "https://www.caniemail.com/features/css-clear/",
+      "advice": "Lay the email out with tables, which every client supports.",
+      "keys": [
+        "property:clear"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "clip-path",
+      "url": "https://www.caniemail.com/features/css-clip-path/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:clip-path"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "column-count",
+      "url": "https://www.caniemail.com/features/css-column-count/",
+      "advice": "Lay the email out with tables, which every client supports.",
+      "keys": [
+        "property:column-count"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "css column properties",
+      "url": "https://www.caniemail.com/features/css-column-layout-properties/",
+      "advice": "Lay the email out with tables, which every client supports.",
+      "keys": [
+        "property:columns",
+        "property:column-width",
+        "property:column-rule",
+        "property:column-span",
+        "property:column-fill"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "conic-gradient()",
+      "url": "https://www.caniemail.com/features/css-conic-gradient/",
+      "advice": "Put a plain value, such as pixels or a hex color, in a declaration before it.",
+      "keys": [
+        "function:conic-gradient"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "display:flex",
+      "url": "https://www.caniemail.com/features/css-display-flex/",
+      "advice": "Lay the email out with tables, which every client supports.",
+      "keys": [
+        "value:display:flex",
+        "value:display:inline-flex"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "display:grid",
+      "url": "https://www.caniemail.com/features/css-display-grid/",
+      "advice": "Lay the email out with tables, which every client supports.",
+      "keys": [
+        "value:display:grid",
+        "value:display:inline-grid"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "empty-cells",
+      "url": "https://www.caniemail.com/features/css-empty-cells/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:empty-cells"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "filter",
+      "url": "https://www.caniemail.com/features/css-filter/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:filter"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "flex-direction:column",
+      "url": "https://www.caniemail.com/features/css-flex-direction/",
+      "advice": "Lay the email out with tables, which every client supports.",
+      "keys": [
+        "value:flex-direction:column"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows, Android)"
+      ]
+    },
+    {
+      "title": "flex-wrap: wrap",
+      "url": "https://www.caniemail.com/features/css-flex-wrap/",
+      "advice": "Lay the email out with tables, which every client supports.",
+      "keys": [
+        "value:flex-wrap:wrap"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "float",
+      "url": "https://www.caniemail.com/features/css-float/",
+      "advice": "Lay the email out with tables, which every client supports.",
+      "keys": [
+        "property:float"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "font-size-adjust",
+      "url": "https://www.caniemail.com/features/css-font-size-adjust/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:font-size-adjust"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "font-stretch",
+      "url": "https://www.caniemail.com/features/css-font-stretch/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:font-stretch"
+      ],
+      "unsupported": [
+        "Gmail (Android)",
+        "Outlook (classic Windows, Android)"
+      ]
+    },
+    {
+      "title": "clamp()",
+      "url": "https://www.caniemail.com/features/css-function-clamp/",
+      "advice": "Put a plain value, such as pixels or a hex color, in a declaration before it.",
+      "keys": [
+        "function:clamp"
+      ],
+      "unsupported": [
+        "Outlook"
+      ]
+    },
+    {
+      "title": "light-dark()",
+      "url": "https://www.caniemail.com/features/css-function-light-dark/",
+      "advice": "Put a plain value, such as pixels or a hex color, in a declaration before it.",
+      "keys": [
+        "function:light-dark"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows, Mac, web, iOS)"
+      ]
+    },
+    {
+      "title": "max()",
+      "url": "https://www.caniemail.com/features/css-function-max/",
+      "advice": "Put a plain value, such as pixels or a hex color, in a declaration before it.",
+      "keys": [
+        "function:max"
+      ],
+      "unsupported": [
+        "Outlook"
+      ]
+    },
+    {
+      "title": "min()",
+      "url": "https://www.caniemail.com/features/css-function-min/",
+      "advice": "Put a plain value, such as pixels or a hex color, in a declaration before it.",
+      "keys": [
+        "function:min"
+      ],
+      "unsupported": [
+        "Outlook"
+      ]
+    },
+    {
+      "title": "gap, column-gap, row-gap",
+      "url": "https://www.caniemail.com/features/css-gap/",
+      "advice": "Lay the email out with tables, which every client supports.",
+      "keys": [
+        "property:gap",
+        "property:column-gap",
+        "property:row-gap"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "grid-template-* properties",
+      "url": "https://www.caniemail.com/features/css-grid-template/",
+      "advice": "Lay the email out with tables, which every client supports.",
+      "keys": [
+        "property:grid-template",
+        "property:grid-template-areas",
+        "property:grid-template-columns",
+        "property:grid-template-rows"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "inert",
+      "url": "https://www.caniemail.com/features/css-inert-attribute/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "attribute:inert"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "inline-size",
+      "url": "https://www.caniemail.com/features/css-inline-size/",
+      "advice": "Use the left, right, top, bottom, width, or height version.",
+      "keys": [
+        "property:inline-size"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook",
+        "Apple Mail"
+      ]
+    },
+    {
+      "title": "inset",
+      "url": "https://www.caniemail.com/features/css-inset/",
+      "advice": "Lay the email out with tables, which every client supports.",
+      "keys": [
+        "property:inset"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "fit-content, min-content, max-content",
+      "url": "https://www.caniemail.com/features/css-intrinsic-size/",
+      "advice": "Put a plain value, such as pixels or a hex color, in a declaration before it.",
+      "keys": [
+        "word:fit-content",
+        "word:min-content",
+        "word:max-content"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "justify-content",
+      "url": "https://www.caniemail.com/features/css-justify-content/",
+      "advice": "Lay the email out with tables, which every client supports.",
+      "keys": [
+        "property:justify-content"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "left, right, top, bottom",
+      "url": "https://www.caniemail.com/features/css-left-right-top-bottom/",
+      "advice": "Lay the email out with tables, which every client supports.",
+      "keys": [
+        "property:left",
+        "property:right",
+        "property:top",
+        "property:bottom"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "linear-gradient()",
+      "url": "https://www.caniemail.com/features/css-linear-gradient/",
+      "advice": "Put a plain value, such as pixels or a hex color, in a declaration before it.",
+      "keys": [
+        "function:linear-gradient"
+      ],
+      "unsupported": [
+        "Outlook"
+      ]
+    },
+    {
+      "title": "list-style-image",
+      "url": "https://www.caniemail.com/features/css-list-style-image/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:list-style-image"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "list-style-position",
+      "url": "https://www.caniemail.com/features/css-list-style-position/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:list-style-position"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "margin-block-start & margin-block-end",
+      "url": "https://www.caniemail.com/features/css-margin-block-start-end/",
+      "advice": "Use the left, right, top, bottom, width, or height version.",
+      "keys": [
+        "property:margin-block-start",
+        "property:margin-block-end"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "margin-inline & margin-block",
+      "url": "https://www.caniemail.com/features/css-margin-inline-block/",
+      "advice": "Use the left, right, top, bottom, width, or height version.",
+      "keys": [
+        "property:margin-inline",
+        "property:margin-block"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "margin-inline-start & margin-inline-end",
+      "url": "https://www.caniemail.com/features/css-margin-inline-start-end/",
+      "advice": "Use the left, right, top, bottom, width, or height version.",
+      "keys": [
+        "property:margin-inline-start",
+        "property:margin-inline-end"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "mask-image",
+      "url": "https://www.caniemail.com/features/css-mask-image/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:mask-image"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows, web, iOS, Android)"
+      ]
+    },
+    {
+      "title": "max-block-size",
+      "url": "https://www.caniemail.com/features/css-max-block-size/",
+      "advice": "Use the left, right, top, bottom, width, or height version.",
+      "keys": [
+        "property:max-block-size"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows, Mac, web, Android)"
+      ]
+    },
+    {
+      "title": "max-height property",
+      "url": "https://www.caniemail.com/features/css-max-height/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:max-height"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "max-inline-size",
+      "url": "https://www.caniemail.com/features/css-max-inline-size/",
+      "advice": "Use the left, right, top, bottom, width, or height version.",
+      "keys": [
+        "property:max-inline-size"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "min-block-size",
+      "url": "https://www.caniemail.com/features/css-min-block-size/",
+      "advice": "Use the left, right, top, bottom, width, or height version.",
+      "keys": [
+        "property:min-block-size"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "min-height property",
+      "url": "https://www.caniemail.com/features/css-min-height/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:min-height"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "min-inline-size",
+      "url": "https://www.caniemail.com/features/css-min-inline-size/",
+      "advice": "Use the left, right, top, bottom, width, or height version.",
+      "keys": [
+        "property:min-inline-size"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows, Mac, web, Android)"
+      ]
+    },
+    {
+      "title": "min-width property",
+      "url": "https://www.caniemail.com/features/css-min-width/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:min-width"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "mix-blend-mode",
+      "url": "https://www.caniemail.com/features/css-mix-blend-mode/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:mix-blend-mode"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "lch(), oklch(), lab(), oklab()",
+      "url": "https://www.caniemail.com/features/css-modern-color/",
+      "advice": "Put a plain value, such as pixels or a hex color, in a declaration before it.",
+      "keys": [
+        "function:lch",
+        "function:oklch",
+        "function:lab",
+        "function:oklab"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "object-fit",
+      "url": "https://www.caniemail.com/features/css-object-fit/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:object-fit"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "object-position",
+      "url": "https://www.caniemail.com/features/css-object-position/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:object-position"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "opacity",
+      "url": "https://www.caniemail.com/features/css-opacity/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:opacity"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "outline-offset",
+      "url": "https://www.caniemail.com/features/css-outline-offset/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:outline-offset"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "outline",
+      "url": "https://www.caniemail.com/features/css-outline/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:outline"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "overflow-wrap",
+      "url": "https://www.caniemail.com/features/css-overflow-wrap/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:overflow-wrap"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "overflow",
+      "url": "https://www.caniemail.com/features/css-overflow/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:overflow"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "padding-block-start & padding-block-end",
+      "url": "https://www.caniemail.com/features/css-padding-block-start-end/",
+      "advice": "Use the left, right, top, bottom, width, or height version.",
+      "keys": [
+        "property:padding-block-start",
+        "property:padding-block-end"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "padding-inline & padding-block",
+      "url": "https://www.caniemail.com/features/css-padding-inline-block/",
+      "advice": "Use the left, right, top, bottom, width, or height version.",
+      "keys": [
+        "property:padding-inline",
+        "property:padding-block"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "padding-inline-start & padding-inline-end",
+      "url": "https://www.caniemail.com/features/css-padding-inline-start-end/",
+      "advice": "Use the left, right, top, bottom, width, or height version.",
+      "keys": [
+        "property:padding-inline-start",
+        "property:padding-inline-end"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "position",
+      "url": "https://www.caniemail.com/features/css-position/",
+      "advice": "Lay the email out with tables, which every client supports.",
+      "keys": [
+        "property:position"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows, iOS)"
+      ]
+    },
+    {
+      "title": ":checked",
+      "url": "https://www.caniemail.com/features/css-pseudo-class-checked/",
+      "advice": "Put the styles that matter in style attributes, so the email still works without this rule.",
+      "keys": [
+        "pseudo:checked"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": ":default",
+      "url": "https://www.caniemail.com/features/css-pseudo-class-default/",
+      "advice": "Put the styles that matter in style attributes, so the email still works without this rule.",
+      "keys": [
+        "pseudo:default"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": ":first-child",
+      "url": "https://www.caniemail.com/features/css-pseudo-class-first-child/",
+      "advice": "Put the styles that matter in style attributes, so the email still works without this rule.",
+      "keys": [
+        "pseudo:first-child"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": ":first-of-type",
+      "url": "https://www.caniemail.com/features/css-pseudo-class-first-of-type/",
+      "advice": "Put the styles that matter in style attributes, so the email still works without this rule.",
+      "keys": [
+        "pseudo:first-of-type"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": ":has()",
+      "url": "https://www.caniemail.com/features/css-pseudo-class-has/",
+      "advice": "Put the styles that matter in style attributes, so the email still works without this rule.",
+      "keys": [
+        "pseudo:has"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": ":hover",
+      "url": "https://www.caniemail.com/features/css-pseudo-class-hover/",
+      "advice": "Put the styles that matter in style attributes, so the email still works without this rule.",
+      "keys": [
+        "pseudo:hover"
+      ],
+      "unsupported": [
+        "Gmail (iOS)",
+        "Outlook (classic Windows, iOS)"
+      ]
+    },
+    {
+      "title": "lang()",
+      "url": "https://www.caniemail.com/features/css-pseudo-class-lang/",
+      "advice": "Put the styles that matter in style attributes, so the email still works without this rule.",
+      "keys": [
+        "pseudo:lang"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows, Mac, web)"
+      ]
+    },
+    {
+      "title": ":last-child",
+      "url": "https://www.caniemail.com/features/css-pseudo-class-last-child/",
+      "advice": "Put the styles that matter in style attributes, so the email still works without this rule.",
+      "keys": [
+        "pseudo:last-child"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": ":last-of-type",
+      "url": "https://www.caniemail.com/features/css-pseudo-class-last-of-type/",
+      "advice": "Put the styles that matter in style attributes, so the email still works without this rule.",
+      "keys": [
+        "pseudo:last-of-type"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": ":not",
+      "url": "https://www.caniemail.com/features/css-pseudo-class-not/",
+      "advice": "Put the styles that matter in style attributes, so the email still works without this rule.",
+      "keys": [
+        "pseudo:not"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": ":nth-child",
+      "url": "https://www.caniemail.com/features/css-pseudo-class-nth-child/",
+      "advice": "Put the styles that matter in style attributes, so the email still works without this rule.",
+      "keys": [
+        "pseudo:nth-child"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": ":nth-last-child",
+      "url": "https://www.caniemail.com/features/css-pseudo-class-nth-last-child/",
+      "advice": "Put the styles that matter in style attributes, so the email still works without this rule.",
+      "keys": [
+        "pseudo:nth-last-child"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": ":nth-last-of-type",
+      "url": "https://www.caniemail.com/features/css-pseudo-class-nth-last-of-type/",
+      "advice": "Put the styles that matter in style attributes, so the email still works without this rule.",
+      "keys": [
+        "pseudo:nth-last-of-type"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": ":nth-of-type",
+      "url": "https://www.caniemail.com/features/css-pseudo-class-nth-of-type/",
+      "advice": "Put the styles that matter in style attributes, so the email still works without this rule.",
+      "keys": [
+        "pseudo:nth-of-type"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": ":only-child",
+      "url": "https://www.caniemail.com/features/css-pseudo-class-only-child/",
+      "advice": "Put the styles that matter in style attributes, so the email still works without this rule.",
+      "keys": [
+        "pseudo:only-child"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": ":only-of-type",
+      "url": "https://www.caniemail.com/features/css-pseudo-class-only-of-type/",
+      "advice": "Put the styles that matter in style attributes, so the email still works without this rule.",
+      "keys": [
+        "pseudo:only-of-type"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": ":target",
+      "url": "https://www.caniemail.com/features/css-pseudo-class-target/",
+      "advice": "Put the styles that matter in style attributes, so the email still works without this rule.",
+      "keys": [
+        "pseudo:target"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows)",
+        "Apple Mail"
+      ]
+    },
+    {
+      "title": "::after",
+      "url": "https://www.caniemail.com/features/css-pseudo-element-after/",
+      "advice": "Put the styles that matter in style attributes, so the email still works without this rule.",
+      "keys": [
+        "pseudo:after"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows, Android)"
+      ]
+    },
+    {
+      "title": "::before",
+      "url": "https://www.caniemail.com/features/css-pseudo-element-before/",
+      "advice": "Put the styles that matter in style attributes, so the email still works without this rule.",
+      "keys": [
+        "pseudo:before"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows, Android)"
+      ]
+    },
+    {
+      "title": "::first-letter",
+      "url": "https://www.caniemail.com/features/css-pseudo-element-first-letter/",
+      "advice": "Put the styles that matter in style attributes, so the email still works without this rule.",
+      "keys": [
+        "pseudo:first-letter"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows, Android)"
+      ]
+    },
+    {
+      "title": "::first-line",
+      "url": "https://www.caniemail.com/features/css-pseudo-element-first-line/",
+      "advice": "Put the styles that matter in style attributes, so the email still works without this rule.",
+      "keys": [
+        "pseudo:first-line"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows, Android)"
+      ]
+    },
+    {
+      "title": "::marker",
+      "url": "https://www.caniemail.com/features/css-pseudo-element-marker/",
+      "advice": "Put the styles that matter in style attributes, so the email still works without this rule.",
+      "keys": [
+        "pseudo:marker"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "::placeholder",
+      "url": "https://www.caniemail.com/features/css-pseudo-element-placeholder/",
+      "advice": "Put the styles that matter in style attributes, so the email still works without this rule.",
+      "keys": [
+        "pseudo:placeholder"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows, Android)"
+      ]
+    },
+    {
+      "title": "radial-gradient()",
+      "url": "https://www.caniemail.com/features/css-radial-gradient/",
+      "advice": "Put a plain value, such as pixels or a hex color, in a declaration before it.",
+      "keys": [
+        "function:radial-gradient"
+      ],
+      "unsupported": [
+        "Outlook"
+      ]
+    },
+    {
+      "title": "rgba()",
+      "url": "https://www.caniemail.com/features/css-rgba/",
+      "advice": "Put a plain value, such as pixels or a hex color, in a declaration before it.",
+      "keys": [
+        "function:rgba"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "scroll-snap",
+      "url": "https://www.caniemail.com/features/css-scroll-snap/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:scroll-snap-type",
+        "property:scroll-snap-align"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "Adjacent sibling combinator",
+      "url": "https://www.caniemail.com/features/css-selector-adjacent-sibling/",
+      "advice": "Put the styles that matter in style attributes, so the email still works without this rule.",
+      "keys": [
+        "selector:+"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "Child combinator",
+      "url": "https://www.caniemail.com/features/css-selector-child/",
+      "advice": "Put the styles that matter in style attributes, so the email still works without this rule.",
+      "keys": [
+        "selector:>"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "General sibling combinator",
+      "url": "https://www.caniemail.com/features/css-selector-general-sibling/",
+      "advice": "Put the styles that matter in style attributes, so the email still works without this rule.",
+      "keys": [
+        "selector:~"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "shape-margin",
+      "url": "https://www.caniemail.com/features/css-shape-margin/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:shape-margin"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows, web, iOS, Android)"
+      ]
+    },
+    {
+      "title": "shape-outside",
+      "url": "https://www.caniemail.com/features/css-shape-outside/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:shape-outside"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows, web, iOS, Android)"
+      ]
+    },
+    {
+      "title": "tab-size",
+      "url": "https://www.caniemail.com/features/css-tab-size/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:tab-size"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows, Android)"
+      ]
+    },
+    {
+      "title": "table-layout",
+      "url": "https://www.caniemail.com/features/css-table-layout/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:table-layout"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows, Mac)"
+      ]
+    },
+    {
+      "title": "text-align-last",
+      "url": "https://www.caniemail.com/features/css-text-align-last/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:text-align-last"
+      ],
+      "unsupported": [
+        "Outlook"
+      ]
+    },
+    {
+      "title": "text-decoration-color",
+      "url": "https://www.caniemail.com/features/css-text-decoration-color/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:text-decoration-color"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "text-decoration-line",
+      "url": "https://www.caniemail.com/features/css-text-decoration-line/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:text-decoration-line"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "text-decoration-style",
+      "url": "https://www.caniemail.com/features/css-text-decoration-style/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:text-decoration-style"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "text-decoration-thickness",
+      "url": "https://www.caniemail.com/features/css-text-decoration-thickness/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:text-decoration-thickness"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "text-emphasis-position",
+      "url": "https://www.caniemail.com/features/css-text-emphasis-position/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:text-emphasis-position"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows, web, iOS, Android)"
+      ]
+    },
+    {
+      "title": "text-emphasis",
+      "url": "https://www.caniemail.com/features/css-text-emphasis/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:text-emphasis"
+      ],
+      "unsupported": [
+        "Gmail (Android)",
+        "Outlook (classic Windows, Android)"
+      ]
+    },
+    {
+      "title": "text-justify",
+      "url": "https://www.caniemail.com/features/css-text-justify/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:text-justify"
+      ],
+      "unsupported": [
+        "Gmail (iOS, Android)",
+        "Outlook (Mac, iOS, Android)",
+        "Apple Mail"
+      ]
+    },
+    {
+      "title": "text-orientation",
+      "url": "https://www.caniemail.com/features/css-text-orientation/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:text-orientation"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "text-overflow",
+      "url": "https://www.caniemail.com/features/css-text-overflow/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:text-overflow"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "text-shadow",
+      "url": "https://www.caniemail.com/features/css-text-shadow/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:text-shadow"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "text-underline-offset",
+      "url": "https://www.caniemail.com/features/css-text-underline-offset/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:text-underline-offset"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "text-underline-position",
+      "url": "https://www.caniemail.com/features/css-text-underline-position/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:text-underline-position"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows, Mac)"
+      ]
+    },
+    {
+      "title": "text-wrap",
+      "url": "https://www.caniemail.com/features/css-text-wrap/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:text-wrap"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "transform",
+      "url": "https://www.caniemail.com/features/css-transform/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:transform"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "transition",
+      "url": "https://www.caniemail.com/features/css-transition/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:transition"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "CSS calc() function",
+      "url": "https://www.caniemail.com/features/css-unit-calc/",
+      "advice": "Put a plain value, such as pixels or a hex color, in a declaration before it.",
+      "keys": [
+        "function:calc"
+      ],
+      "unsupported": [
+        "Outlook"
+      ]
+    },
+    {
+      "title": "ch unit",
+      "url": "https://www.caniemail.com/features/css-unit-ch/",
+      "advice": "Put a plain value, such as pixels or a hex color, in a declaration before it.",
+      "keys": [
+        "unit:ch"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "initial unit",
+      "url": "https://www.caniemail.com/features/css-unit-initial/",
+      "advice": "Put a plain value, such as pixels or a hex color, in a declaration before it.",
+      "keys": [
+        "word:initial"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "rem unit",
+      "url": "https://www.caniemail.com/features/css-unit-rem/",
+      "advice": "Put a plain value, such as pixels or a hex color, in a declaration before it.",
+      "keys": [
+        "unit:rem"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "vh unit",
+      "url": "https://www.caniemail.com/features/css-unit-vh/",
+      "advice": "Put a plain value, such as pixels or a hex color, in a declaration before it.",
+      "keys": [
+        "unit:vh"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "vmax unit",
+      "url": "https://www.caniemail.com/features/css-unit-vmax/",
+      "advice": "Put a plain value, such as pixels or a hex color, in a declaration before it.",
+      "keys": [
+        "unit:vmax"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "vmin unit",
+      "url": "https://www.caniemail.com/features/css-unit-vmin/",
+      "advice": "Put a plain value, such as pixels or a hex color, in a declaration before it.",
+      "keys": [
+        "unit:vmin"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "vw unit",
+      "url": "https://www.caniemail.com/features/css-unit-vw/",
+      "advice": "Put a plain value, such as pixels or a hex color, in a declaration before it.",
+      "keys": [
+        "unit:vw"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "CSS Variables (Custom Properties)",
+      "url": "https://www.caniemail.com/features/css-variables/",
+      "advice": "Write the value itself in place of the variable.",
+      "keys": [
+        "function:var"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "visibility",
+      "url": "https://www.caniemail.com/features/css-visibility/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:visibility"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "white-space-collapse",
+      "url": "https://www.caniemail.com/features/css-white-space-collapse/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:white-space-collapse"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "white-space",
+      "url": "https://www.caniemail.com/features/css-white-space/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:white-space"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "word-spacing",
+      "url": "https://www.caniemail.com/features/css-word-spacing/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:word-spacing"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "word-wrap",
+      "url": "https://www.caniemail.com/features/css-word-wrap/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:word-wrap"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows, Android)"
+      ]
+    },
+    {
+      "title": "writing-mode",
+      "url": "https://www.caniemail.com/features/css-writing-mode/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "property:writing-mode"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "z-index",
+      "url": "https://www.caniemail.com/features/css-z-index/",
+      "advice": "Lay the email out with tables, which every client supports.",
+      "keys": [
+        "property:z-index"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "<audio> element",
+      "url": "https://www.caniemail.com/features/html-audio/",
+      "advice": "Show an image that links to a web page with it.",
+      "keys": [
+        "element:audio"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "<base>",
+      "url": "https://www.caniemail.com/features/html-base/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "element:base"
+      ],
+      "unsupported": [
+        "Outlook (Android)"
+      ]
+    },
+    {
+      "title": "<button type=\"reset\"> element",
+      "url": "https://www.caniemail.com/features/html-button-reset/",
+      "advice": "Link to a web page that has the form.",
+      "keys": [
+        "type:button:reset"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows, iOS)"
+      ]
+    },
+    {
+      "title": "<button type=\"submit\"> element",
+      "url": "https://www.caniemail.com/features/html-button-submit/",
+      "advice": "Link to a web page that has the form.",
+      "keys": [
+        "type:button:submit"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows, Mac, web, iOS)"
+      ]
+    },
+    {
+      "title": "command and commandfor attributes",
+      "url": "https://www.caniemail.com/features/html-command-attribute/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "attribute:command"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows, Mac, web, Android)"
+      ]
+    },
+    {
+      "title": "<dialog> element",
+      "url": "https://www.caniemail.com/features/html-dialog/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "element:dialog"
+      ],
+      "unsupported": [
+        "Gmail (web, iOS)",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "<form> element",
+      "url": "https://www.caniemail.com/features/html-form/",
+      "advice": "Link to a web page that has the form.",
+      "keys": [
+        "element:form"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "hidden attribute",
+      "url": "https://www.caniemail.com/features/html-hidden/",
+      "advice": "Leave the content out. These clients show it.",
+      "keys": [
+        "attribute:hidden"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "<input type=\"checkbox\"> element",
+      "url": "https://www.caniemail.com/features/html-input-checkbox/",
+      "advice": "Link to a web page that has the form.",
+      "keys": [
+        "type:input:checkbox"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "<input type=\"hidden\"> element",
+      "url": "https://www.caniemail.com/features/html-input-hidden/",
+      "advice": "Link to a web page that has the form.",
+      "keys": [
+        "type:input:hidden"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "<input type=\"radio\"> element",
+      "url": "https://www.caniemail.com/features/html-input-radio/",
+      "advice": "Link to a web page that has the form.",
+      "keys": [
+        "type:input:radio"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "<input type=\"reset\"> element",
+      "url": "https://www.caniemail.com/features/html-input-reset/",
+      "advice": "Link to a web page that has the form.",
+      "keys": [
+        "type:input:reset"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "<input type=\"submit\"> element",
+      "url": "https://www.caniemail.com/features/html-input-submit/",
+      "advice": "Link to a web page that has the form.",
+      "keys": [
+        "type:input:submit"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows, Mac, web)"
+      ]
+    },
+    {
+      "title": "<input type=\"text\"> element",
+      "url": "https://www.caniemail.com/features/html-input-text/",
+      "advice": "Link to a web page that has the form.",
+      "keys": [
+        "type:input:text"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows, Android)"
+      ]
+    },
+    {
+      "title": "<link> element",
+      "url": "https://www.caniemail.com/features/html-link/",
+      "advice": "Put the CSS in a <style> element or in style attributes.",
+      "keys": [
+        "link:stylesheet"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (Mac, web, iOS, Android)"
+      ]
+    },
+    {
+      "title": "<marquee> element",
+      "url": "https://www.caniemail.com/features/html-marquee/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "element:marquee"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "<meter> element",
+      "url": "https://www.caniemail.com/features/html-meter/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "element:meter"
+      ],
+      "unsupported": [
+        "Gmail (web, iOS)",
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "<object> element",
+      "url": "https://www.caniemail.com/features/html-object/",
+      "advice": "Show an image that links to a web page with it.",
+      "keys": [
+        "element:object"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "<picture> element",
+      "url": "https://www.caniemail.com/features/html-picture/",
+      "advice": "Set an <img> src that looks right on its own.",
+      "keys": [
+        "element:picture"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "popover attribute",
+      "url": "https://www.caniemail.com/features/html-popover/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "attribute:popover"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "<progress> element",
+      "url": "https://www.caniemail.com/features/html-progress/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "element:progress"
+      ],
+      "unsupported": [
+        "Gmail (web, iOS)",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "<rp> element",
+      "url": "https://www.caniemail.com/features/html-rp/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "element:rp"
+      ],
+      "unsupported": [
+        "Gmail (web, iOS)",
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "<rt> element",
+      "url": "https://www.caniemail.com/features/html-rt/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "element:rt"
+      ],
+      "unsupported": [
+        "Gmail (web, iOS)",
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "<ruby> element",
+      "url": "https://www.caniemail.com/features/html-ruby/",
+      "advice": "Check that the email still works without it.",
+      "keys": [
+        "element:ruby"
+      ],
+      "unsupported": [
+        "Gmail (web, iOS)",
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "<select> element",
+      "url": "https://www.caniemail.com/features/html-select/",
+      "advice": "Link to a web page that has the form.",
+      "keys": [
+        "element:select"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "HTML5 semantics",
+      "url": "https://www.caniemail.com/features/html-semantics/",
+      "advice": "Put the styles on a <div> or a table cell.",
+      "keys": [
+        "element:article",
+        "element:aside",
+        "element:details",
+        "element:figcaption",
+        "element:figure",
+        "element:footer",
+        "element:header",
+        "element:main",
+        "element:mark",
+        "element:nav",
+        "element:section",
+        "element:summary",
+        "element:time"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "srcset and sizes attributes",
+      "url": "https://www.caniemail.com/features/html-srcset/",
+      "advice": "Set an <img> src that looks right on its own.",
+      "keys": [
+        "attribute:srcset"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "Embedded <svg> image",
+      "url": "https://www.caniemail.com/features/html-svg/",
+      "advice": "Use a PNG or JPG image.",
+      "keys": [
+        "element:svg"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook"
+      ]
+    },
+    {
+      "title": "<textarea> element",
+      "url": "https://www.caniemail.com/features/html-textarea/",
+      "advice": "Link to a web page that has the form.",
+      "keys": [
+        "element:textarea"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows, Android)"
+      ]
+    },
+    {
+      "title": "<video> element",
+      "url": "https://www.caniemail.com/features/html-video/",
+      "advice": "Show an image that links to a web page with it.",
+      "keys": [
+        "element:video"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows, web, iOS, Android)"
+      ]
+    },
+    {
+      "title": "AVIF image format",
+      "url": "https://www.caniemail.com/features/image-avif/",
+      "advice": "Use a PNG or JPG image.",
+      "keys": [
+        "image:avif"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "Base 64 image format",
+      "url": "https://www.caniemail.com/features/image-base64/",
+      "advice": "Attach the image and link to it with cid:, or host it.",
+      "keys": [
+        "image:base64"
+      ],
+      "unsupported": [
+        "Gmail"
+      ]
+    },
+    {
+      "title": "HEIF image format",
+      "url": "https://www.caniemail.com/features/image-heif/",
+      "advice": "Use a PNG or JPG image.",
+      "keys": [
+        "image:heif",
+        "image:heic"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows, web, Android)"
+      ]
+    },
+    {
+      "title": "ICO image format",
+      "url": "https://www.caniemail.com/features/image-ico/",
+      "advice": "Use a PNG or JPG image.",
+      "keys": [
+        "image:ico"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    },
+    {
+      "title": "Video as Image Assets",
+      "url": "https://www.caniemail.com/features/image-mp4/",
+      "advice": "Use a PNG or JPG image.",
+      "keys": [
+        "image:mp4"
+      ],
+      "unsupported": [
+        "Gmail",
+        "Outlook (classic Windows, Mac, Android)"
+      ]
+    },
+    {
+      "title": "TIFF image format",
+      "url": "https://www.caniemail.com/features/image-tiff/",
+      "advice": "Use a PNG or JPG image.",
+      "keys": [
+        "image:tiff",
+        "image:tif"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows, web, Android)"
+      ]
+    },
+    {
+      "title": "webP image format",
+      "url": "https://www.caniemail.com/features/image-webp/",
+      "advice": "Use a PNG or JPG image.",
+      "keys": [
+        "image:webp"
+      ],
+      "unsupported": [
+        "Outlook (classic Windows)"
+      ]
+    }
+  ]
+}

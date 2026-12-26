@@ -3,6 +3,7 @@
 use std::{io, time::Duration};
 
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine};
+use chrono::Utc;
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
     net::TcpStream,
@@ -28,7 +29,9 @@ pub async fn send(port: u16) -> io::Result<()> {
 async fn talk(port: u16) -> io::Result<()> {
     let mut stream = BufReader::new(TcpStream::connect((HOST, port)).await?);
     let credentials = BASE64.encode(format!("\0{USERNAME}\0password"));
-    let message = MESSAGE.replace("\r\n", "\n").replace('\n', "\r\n");
+    let date = Utc::now().to_rfc2822();
+    let message = format!("Date: {date}\n{}", MESSAGE.replace("\r\n", "\n"));
+    let message = message.replace('\n', "\r\n");
 
     expect(&mut stream, "220").await?;
     command(&mut stream, "EHLO localhost", "250").await?;

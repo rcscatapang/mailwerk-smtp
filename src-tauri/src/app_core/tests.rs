@@ -18,8 +18,9 @@ use tokio::{
 };
 
 use super::{
-    mcp, smtp::MAX_MESSAGE_SIZE, AgentAccess, Appearance, Attachment, CheckedLink, Core, CoreError,
-    EventSink, LinkResult, Message, MessageSummary, Place, Resource, ServerState, Settings,
+    checks, html_features, mcp, smtp::MAX_MESSAGE_SIZE, AgentAccess, Appearance, Attachment,
+    CheckedLink, Core, CoreError, EventSink, Feature, LinkResult, Message, MessageSummary, Place,
+    Resource, ServerState, Settings,
 };
 
 const REPLY_TIMEOUT: Duration = Duration::from_secs(5);
@@ -740,6 +741,29 @@ async fn marks_recipients_the_headers_do_not_name() {
 }
 
 #[tokio::test]
+async fn reads_the_people_and_the_date_from_the_headers() {
+    let harness = Harness::start().await;
+    let mut client = Client::connect(harness.port).await;
+    let sent = "To: Ann <ann@example.test>, bob@example.test\r\nCc: Cy <cy@example.test>\r\n\
+        Reply-To: =?utf-8?Q?Caf=C3=A9?= <help@example.test>\r\n\
+        Date: Tue, 01 Dec 2026 10:00:00 +0800\r\n\
+        List-Unsubscribe: <mailto:out@example.test>,\r\n <https://example.test/out>\r\n\r\n\
+        See https://example.test/news\r\n";
+
+    client.send(&["ann@example.test"], sent).await;
+
+    let message = harness.newest();
+    assert_eq!(message.to, ["Ann <ann@example.test>", "bob@example.test"]);
+    assert_eq!(message.cc, ["Cy <cy@example.test>"]);
+    assert_eq!(message.reply_to, ["Café <help@example.test>"]);
+    let sent_at = message.sent_at.as_deref();
+    assert_eq!(sent_at, Some("2026-12-01T10:00:00+08:00"));
+    assert_eq!(links(&message), [("", "https://example.test/news")]);
+    let unsubscribe = ["mailto:out@example.test", "https://example.test/out"];
+    assert_eq!(message.unsubscribe_links, unsubscribe);
+}
+
+#[tokio::test]
 async fn keeps_the_conversation_of_each_message_without_the_login() {
     let harness = Harness::start().await;
     let mut client = Client::connect(harness.port).await;
@@ -1319,6 +1343,9 @@ async fn the_test_email_arrives_like_any_other() {
     assert_eq!(message.hidden_recipients, ["bcc@example.com"]);
     assert!(message.text.unwrap().contains("is catching your mail"));
     assert!(message.html.unwrap().contains("</html>"));
+    let problems = message.checks.problems.iter().map(|problem| problem.title);
+    let only_note = ["No List-Unsubscribe header"];
+    assert_eq!(problems.collect::<Vec<_>>(), only_note);
     let links: Vec<_> = message.links.iter().map(|link| &link.url).collect();
     let urls = [
         "https://example.com",
@@ -1584,13 +1611,196 @@ async fn lists_the_links_of_a_message_without_html() {
     assert_eq!(links(&harness.newest()), expected);
 }
 
+fn problems(message: &Message) -> Vec<&str> {
+    let problems = message.checks.problems.iter();
+    problems.map(|problem| problem.title).collect()
+}
+
+#[tokio::test]
+async fn finds_no_problem_in_a_complete_email() {
+    let harness = Harness::start().await;
+    let mut client = Client::connect(harness.port).await;
+    let html = "<img src='https://shop.com/logo.png'><p>Hi Ann, your order has shipped today.</p>\
+        <a href='https://shop.com/order'>Track it</a> <a href='https://www.shop.com/a'>shop.com</a>\
+        <a href='https://shop.com/b'>https://help.shop.com/b</a>\
+        <a href='https://click.shop.co.uk/c'>Open app.shop.co.uk.</a>\
+        <a href='https://docs.example.com/'>notes.md</a> <a href='mailto:a@shop.com'>a@shop.com</a>";
+    let sent = format!(
+        "Date: Tue, 01 Dec 2026 10:00:00 +0000\r\nMessage-ID: <1@shop.com>\r\n\
+         List-Unsubscribe: <https://shop.com/out>\r\n\
+         Content-Type: multipart/alternative; boundary=b\r\n\r\n\
+         --b\r\nContent-Type: text/plain\r\n\r\nHi\r\n\
+         --b\r\nContent-Type: text/html\r\n\r\n{html}\r\n--b--\r\n"
+    );
+
+    client.send(&["a@example.test"], &sent).await;
+
+    let checks = harness.newest().checks;
+    assert_eq!(checks.problems, []);
+    assert_eq!(checks.unsupported_features, Vec::<&Feature>::new());
+}
+
+#[tokio::test]
+async fn finds_problems_in_the_headers_and_the_html() {
+    let harness = Harness::start().await;
+    let html = "<img src='http://localhost:8000/logo.png'>\
+        <a href='https://evil.com/login'>https://bank.com</a>\
+        <a href='https://notshop.com/'>shop.com</a>\
+        <a href='https://evil.com/'>Log in to paypal.com</a>\
+        <a href='https://evil.co.uk/'>hsbc.co.uk</a><a href='http://app.test/reset'>Reset</a>\
+        <a href='http://app.test/reset'></a><a href='http://192.168.1.5/'>shop.com</a>";
+
+    let message = receive_html(&harness, html).await;
+
+    let expected = [
+        "No plain text version",
+        "No Date header",
+        "No Message-ID header",
+        "A link shows one site and opens another",
+        "Almost no text beside the images",
+        "Addresses that work only on this computer or network",
+        "No List-Unsubscribe header",
+    ];
+    assert_eq!(problems(&message), expected);
+    let examples = |title: &str| {
+        let mut problems = message.checks.problems.iter();
+        let problem = problems.find(|problem| problem.title == title);
+        problem.unwrap().examples.clone()
+    };
+    let misleading = [
+        "\"https://bank.com\" opens https://evil.com/login",
+        "\"shop.com\" opens https://notshop.com/",
+        "\"Log in to paypal.com\" opens https://evil.com/",
+        "\"hsbc.co.uk\" opens https://evil.co.uk/",
+    ];
+    assert_eq!(examples(expected[3]), misleading);
+    let local = [
+        "http://app.test/reset",
+        "http://192.168.1.5/",
+        "http://localhost:8000/logo.png",
+    ];
+    assert_eq!(examples(expected[5]), local);
+}
+
+#[tokio::test]
+async fn tells_an_image_only_email_from_a_short_one() {
+    let harness = Harness::start().await;
+    let hero = "<title>Our biggest sale of the whole year starts today, so do not miss it</title>\
+        <a href='https://shop.com/view'>View in browser, or read this very long link text that \
+        describes the entire sale from beginning to end</a><img src=a.png width=600>\
+        <p><a href='https://shop.com/out'>Unsubscribe</a> Shop Inc, 1 Main Street, Springfield</p>";
+    let japanese =
+        "ご注文ありがとうございます。商品は本日発送いたしました。到着まで三日ほどお待ちください。";
+    let cases = [
+        (hero.to_owned(), true),
+        ("<img src=a.png style='width: 100%'>".to_owned(), true),
+        ("<img src=a.png>".to_owned(), true),
+        ("<img src=logo.png>Your code: 123456".to_owned(), false),
+        (
+            format!("<img src=hero.png width=600><p>{japanese}</p>"),
+            false,
+        ),
+        (
+            "<img src=t.gif width=1><a href='https://shop.com/r'>Reset</a>".to_owned(),
+            false,
+        ),
+    ];
+
+    for (html, expected) in cases {
+        let message = receive_html(&harness, &html).await;
+        let found = problems(&message).contains(&"Almost no text beside the images");
+        assert_eq!(found, expected, "{html}");
+    }
+}
+
+/// A key for each word once held a copy of the property name.
+#[tokio::test]
+async fn a_very_long_property_name_does_not_fill_the_memory() {
+    let words: Vec<_> = (0..20_000).map(|n| format!("w{n}")).collect();
+    let css = format!("{}:{}", "p".repeat(200_000), words.join(" "));
+
+    let features = html_features::find(&format!("<p style='{css}'>"), &checks::KNOWN_KEYS);
+
+    assert_eq!(features.keys.len(), 0);
+}
+
+#[tokio::test]
+async fn finds_html_and_css_that_clients_do_not_support() {
+    let harness = Harness::start().await;
+    let cases: [(&str, &[&str]); 9] = [
+        ("<p style='color: red; margin: 0 auto'>Hi</p>", &[]),
+        (
+            "<div style='DISPLAY: Flex; gap:8px'>",
+            &["display:flex", "gap, column-gap, row-gap"],
+        ),
+        ("<div style='display:block'>flex gap calc()</div>", &[]),
+        (
+            "<style>a{width:calc(100% - 2rem)}</style>",
+            &["CSS calc() function", "rem unit"],
+        ),
+        (
+            "<style>@media (prefers-color-scheme:dark){a:hover>b{color:red}}</style>",
+            &[
+                "@media (prefers-color-scheme)",
+                ":hover",
+                "@media",
+                "Child combinator",
+            ],
+        ),
+        // Neither the comment, the string, nor the address holds declarations.
+        (
+            "<style>/* a{gap:1px} */ a{content:\"; gap:1px\"; color:red}</style>\
+             <p style='background:url(data:image/png;gap:1px)'>",
+            &[],
+        ),
+        ("<!-- <video></video> --><p>&lt;video&gt;</p>", &[]),
+        (
+            "<video></video><img srcset='a 2x' src='a.webp?x=1'>",
+            &[
+                "srcset and sizes attributes",
+                "<video> element",
+                "webP image format",
+            ],
+        ),
+        (
+            "<button>Go</button><link rel=stylesheet href=x>",
+            &["<link> element", "<button type=\"submit\"> element"],
+        ),
+    ];
+
+    for (html, expected) in cases {
+        let checks = receive_html(&harness, html).await.checks;
+        let features = checks.unsupported_features.iter();
+        let mut titles: Vec<_> = features.map(|feature| feature.title.as_str()).collect();
+        titles.sort();
+        let mut expected = expected.to_vec();
+        expected.sort();
+        assert_eq!(titles, expected, "{html}");
+    }
+
+    let checks = receive_html(&harness, "<p style='display:flex'>")
+        .await
+        .checks;
+    let flex = checks.unsupported_features[0];
+    assert_eq!(flex.unsupported, ["Outlook (classic Windows)"]);
+    assert!(flex.advice.contains("tables"));
+}
+
 #[tokio::test]
 async fn requests_links_only_when_asked() {
     let harness = Harness::start().await;
     let site = Site::start().await;
-    let html = format!("<a href='http://127.0.0.1:{}/ok'>One</a>", site.port);
+    let address = format!("http://127.0.0.1:{}", site.port);
+    let sent = format!(
+        "List-Unsubscribe: <{address}/out>\r\nContent-Type: text/html\r\n\r\n\
+         <a href='{address}/ok'>One</a>\r\n"
+    );
 
-    let id = receive_html(&harness, &html).await.summary.id;
+    let mut client = Client::connect(harness.port).await;
+    client.send(&["a@example.test"], &sent).await;
+    let message = harness.newest();
+    assert_eq!(message.unsubscribe_links, [format!("{address}/out")]);
+    let id = message.summary.id;
     harness.core.search(None, "one").unwrap();
     harness.preview();
     tokio::time::sleep(Duration::from_millis(100)).await;

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Monitor, Smartphone } from "lucide-react";
+import { ChecksView } from "@/components/checks-view";
 import { CopyButton } from "@/components/copy-button";
 import { LinksView } from "@/components/links-view";
 import { SourceText } from "@/components/source-text";
@@ -33,11 +34,12 @@ function hasContent(message: Message, view: View): boolean {
     case "headers":
       return message.headers.length > 0;
     case "raw":
+    case "checks":
       return true;
     case "smtp":
       return message.conversation !== null;
     case "links":
-      return message.links.length > 0;
+      return message.links.length > 0 || message.unsubscribeLinks.length > 0;
   }
 }
 
@@ -161,6 +163,8 @@ function ViewContent({ message, view, device }: ViewContentProps) {
       return <RawSource id={message.id} />;
     case "links":
       return <LinksView message={message} />;
+    case "checks":
+      return <ChecksView message={message} />;
     case "smtp":
       return (
         <SourceText

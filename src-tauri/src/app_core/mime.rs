@@ -3,7 +3,8 @@
 use std::borrow::Cow;
 
 use mail_parser::{
-    decoders::html::html_to_text, AddressList, Message, MessageParser, MessagePart, PartKind,
+    decoders::html::html_to_text, AddressList, Mailbox, Message, MessageParser, MessagePart,
+    PartKind,
 };
 use serde::Serialize;
 
@@ -42,11 +43,7 @@ impl StoredFields {
             return Self::default();
         };
         let from = message.from().and_then(|from| from.first());
-        let sender = from.and_then(|from| match (from.name(), from.address()) {
-            (Some(name), Some(address)) => Some(format!("{name} <{address}>")),
-            (Some(only), None) | (None, Some(only)) => Some(only.to_owned()),
-            (None, None) => None,
-        });
+        let sender = from.and_then(name_and_address);
         let html_words = html_body(&message).map(|html| html_to_text(&html));
         let bodies = [text_body(&message), html_words];
         Self {
@@ -66,8 +63,18 @@ pub struct Content {
     pub headers: Vec<Header>,
     pub attachments: Vec<Attachment>,
     pub message_id: Option<String>,
+    /// The Date header, in ISO 8601.
+    pub sent_at: Option<String>,
+    /// The To header, with names.
+    pub to: Vec<String>,
+    /// The Cc header, with names.
+    pub cc: Vec<String>,
+    /// The Reply-To header, with names.
+    pub reply_to: Vec<String>,
     /// The addresses in the To and Cc headers.
     pub named_recipients: Vec<String>,
+    /// The links of the List-Unsubscribe header.
+    pub unsubscribe_links: Vec<String>,
 }
 
 impl Content {
@@ -80,13 +87,25 @@ impl Content {
             value: unfold(header.raw_value()),
         });
         let named = message.all_to().chain(message.all_cc());
+        let date = message.date().filter(|date| date.is_valid());
         Self {
             text: text_body(&message),
             html: html_body(&message),
             headers: headers.collect(),
             attachments: attachments(&message),
             message_id: message.message_id().map(str::to_owned),
+            sent_at: date.map(|date| date.to_rfc3339()),
+            to: message.all_to().flat_map(names_and_addresses).collect(),
+            cc: message.all_cc().flat_map(names_and_addresses).collect(),
+            reply_to: message
+                .reply_to()
+                .map(names_and_addresses)
+                .unwrap_or_default(),
             named_recipients: named.flat_map(addresses).collect(),
+            unsubscribe_links: message
+                .list_unsubscribe()
+                .map(addresses)
+                .unwrap_or_default(),
         }
     }
 }
@@ -167,6 +186,19 @@ fn addresses(list: AddressList) -> Vec<String> {
     list.mailboxes()
         .filter_map(|mailbox| mailbox.address().map(str::to_owned))
         .collect()
+}
+
+fn names_and_addresses(list: AddressList) -> Vec<String> {
+    list.mailboxes().filter_map(name_and_address).collect()
+}
+
+/// Such as `Shop <shop@example.com>`, or only the part that is there.
+fn name_and_address(mailbox: Mailbox) -> Option<String> {
+    match (mailbox.name(), mailbox.address()) {
+        (Some(name), Some(address)) => Some(format!("{name} <{address}>")),
+        (Some(only), None) | (None, Some(only)) => Some(only.to_owned()),
+        (None, None) => None,
+    }
 }
 
 /// Puts a header that was split over several lines back on one line.

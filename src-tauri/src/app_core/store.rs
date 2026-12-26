@@ -14,6 +14,7 @@ use rusqlite::{
 use serde::{Deserialize, Serialize};
 
 use super::{
+    checks::{self, Checks},
     links::{self, Link},
     mime::{Attachment, Content, Header, StoredFields},
     CoreError,
@@ -208,12 +209,24 @@ pub struct Message {
     /// Recipients that the To and Cc headers do not name, such as Bcc.
     pub hidden_recipients: Vec<String>,
     pub message_id: Option<String>,
+    /// The Date header, in ISO 8601.
+    pub sent_at: Option<String>,
+    /// The To header, with names.
+    pub to: Vec<String>,
+    /// The Cc header, with names.
+    pub cc: Vec<String>,
+    /// The Reply-To header, with names.
+    pub reply_to: Vec<String>,
     pub size: usize,
     pub text: Option<String>,
     pub html: Option<String>,
     pub headers: Vec<Header>,
     pub attachments: Vec<Attachment>,
     pub links: Vec<Link>,
+    /// The links of the List-Unsubscribe header. Never requested, because that
+    /// could unsubscribe someone.
+    pub unsubscribe_links: Vec<String>,
+    pub checks: Checks,
     /// What the app and the server said, one line each. `None` for mail stored
     /// before Mailwerk kept it.
     pub conversation: Option<String>,
@@ -492,13 +505,21 @@ impl Store {
         };
         let recipients = summary.recipients.iter();
         let hidden_recipients = recipients.filter(|r| !is_named(r)).cloned().collect();
+        let links = links::list(content.html.as_deref(), content.text.as_deref());
+        let checks = checks::run(&content, &links);
         Ok(Some(Message {
             summary,
             envelope_from,
             hidden_recipients,
-            links: links::list(content.html.as_deref(), content.text.as_deref()),
+            links,
+            unsubscribe_links: content.unsubscribe_links,
+            checks,
             conversation,
             message_id: content.message_id,
+            sent_at: content.sent_at,
+            to: content.to,
+            cc: content.cc,
+            reply_to: content.reply_to,
             size: raw.len(),
             text: content.text,
             html: content.html,

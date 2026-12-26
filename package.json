@@ -9,7 +9,8 @@
     "build": "tsc && vite build",
     "test": "node --test \"src/**/*.test.ts\"",
     "preview": "vite preview",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "update-client-support": "node scripts/update-client-support.js"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.62.0",

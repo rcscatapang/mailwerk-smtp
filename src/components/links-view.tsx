@@ -32,6 +32,8 @@ export function LinksView({ message }: { message: Message }) {
         <p id="check-links-help">
           This requests every web link once. It can use up one-time links, such
           as password resets.
+          {message.unsubscribeLinks.length > 0 &&
+            " It skips the List-Unsubscribe header."}
         </p>
       </div>
       {check.isError && (
@@ -44,22 +46,30 @@ export function LinksView({ message }: { message: Message }) {
           <li key={index} className="flex items-start gap-4 py-2.5">
             <div className="min-w-0 flex-1 space-y-0.5">
               {text && <p className="text-sm break-words">{text}</p>}
-              {OPENS.test(url) ? (
-                <a
-                  href={url}
-                  className="break-all text-primary hover:underline"
-                >
-                  {url}
-                </a>
-              ) : (
-                <span className="break-all text-muted-foreground">{url}</span>
-              )}
+              <Address url={url} />
             </div>
             <Result result={results.get(url)} />
           </li>
         ))}
+        {message.unsubscribeLinks.map((url, index) => (
+          <li key={`unsubscribe-${index}`} className="space-y-0.5 py-2.5">
+            <p className="text-sm">List-Unsubscribe header</p>
+            <Address url={url} />
+          </li>
+        ))}
       </ul>
     </div>
+  );
+}
+
+function Address({ url }: { url: string }) {
+  if (!OPENS.test(url)) {
+    return <span className="break-all text-muted-foreground">{url}</span>;
+  }
+  return (
+    <a href={url} className="break-all text-primary hover:underline">
+      {url}
+    </a>
   );
 }
 
