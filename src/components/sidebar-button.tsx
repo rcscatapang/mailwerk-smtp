@@ -1,14 +1,13 @@
-import type { ComponentProps } from "react";
-import type { LucideIcon } from "lucide-react";
+import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 interface SidebarButtonProps extends ComponentProps<"button"> {
-  icon: LucideIcon;
+  icon: ReactNode;
   selected?: boolean;
 }
 
 export function SidebarButton({
-  icon: Icon,
+  icon,
   selected = false,
   children,
   ...props
@@ -18,12 +17,17 @@ export function SidebarButton({
       type="button"
       aria-current={selected || undefined}
       className={cn(
-        "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
-        selected && "bg-accent font-medium",
+        "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm outline-none hover:bg-foreground/4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+        selected && "bg-foreground/8 font-medium hover:bg-foreground/8",
       )}
       {...props}
     >
-      <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      <span
+        aria-hidden
+        className="grid size-4 shrink-0 place-items-center text-muted-foreground [&_svg]:size-4"
+      >
+        {icon}
+      </span>
       {children}
     </button>
   );

@@ -3,8 +3,10 @@
 // The Rust command surface is the app's entire API; every command gets a typed
 // function here so components never call `invoke` with raw strings.
 
+import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type { View } from "@/lib/views";
 
 /** `system` follows macOS. */
 export type Appearance = "system" | "light" | "dark";
@@ -57,15 +59,22 @@ export function onShowSettings(handler: () => void): Promise<UnlistenFn> {
   return listen("show-settings", handler);
 }
 
+/** The user chose About Mailwerk in the menu bar. */
+export function onShowAbout(handler: () => void): Promise<UnlistenFn> {
+  return listen("show-about", handler);
+}
+
+export function getAppVersion(): Promise<string> {
+  return getVersion();
+}
+
+/** Runs a change to the stored mail, and shows the error if it fails. */
+export type RunAction = (action: () => Promise<void>) => void;
+
 /** The items of the menu bar that the window carries out. */
 export type MenuCommand =
   | "search"
-  | "view-preview"
-  | "view-text"
-  | "view-html"
-  | "view-headers"
-  | "view-raw"
-  | "view-links"
+  | `view-${View}`
   | "switch-preview-width"
   | "larger-text"
   | "smaller-text"
@@ -73,6 +82,8 @@ export type MenuCommand =
   | "previous-mailbox"
   | "next-mailbox"
   | "mark-all-read"
+  | "previous-message"
+  | "next-message"
   | "toggle-read"
   | "toggle-details"
   | "save-message";

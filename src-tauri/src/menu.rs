@@ -14,6 +14,7 @@ use crate::windows;
 const MENU_COMMAND_EVENT: &str = "menu-command";
 
 const SETTINGS_ID: &str = "settings";
+const ABOUT_ID: &str = "about";
 
 /// An item that the window's page carries out.
 struct Command {
@@ -58,6 +59,8 @@ const MAILBOX: &[Command] = &[
 ];
 
 const MESSAGE: &[Command] = &[
+    command("previous-message", "Previous Message", "Cmd+Ctrl+Up"),
+    command("next-message", "Next Message", "Cmd+Ctrl+Down"),
     command("toggle-read", "Mark as Read or Unread", "Cmd+Shift+U"),
     command("toggle-details", "Show or Hide Details", "Cmd+I"),
     command("save-message", "Save as .eml…", "Cmd+S"),
@@ -69,7 +72,11 @@ const ALL: [&[Command]; 6] = [SEARCH, VIEWS, PREVIEW_WIDTH, TEXT_SIZE, MAILBOX, 
 pub fn create(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let menu = Menu::default(app)?;
     let settings = MenuItem::with_id(app, SETTINGS_ID, "Settings…", true, Some("Cmd+,"))?;
+    let about = MenuItem::with_id(app, ABOUT_ID, "About Mailwerk", true, None::<&str>)?;
     if let Some(app_submenu) = menu.items()?.first().and_then(|item| item.as_submenu()) {
+        // The standard item opens the About panel of macOS.
+        app_submenu.remove_at(0)?;
+        app_submenu.insert(&about, 0)?;
         // Below "About Mailwerk" and its separator.
         app_submenu.insert_items(&[&settings, &PredefinedMenuItem::separator(app)?], 2)?;
     }
@@ -100,6 +107,10 @@ pub fn create(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
 pub fn on_event(app: &AppHandle, event: MenuEvent) {
     if event.id == SETTINGS_ID {
         windows::show_settings(app);
+        return;
+    }
+    if event.id == ABOUT_ID {
+        windows::show_about(app);
         return;
     }
     let Some(command) = ALL.into_iter().flatten().find(|c| event.id == c.id) else {

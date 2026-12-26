@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Monitor, Smartphone } from "lucide-react";
 import { CopyButton } from "@/components/copy-button";
@@ -10,17 +10,7 @@ import { useSettings } from "@/hooks/use-settings";
 import { useStoredState } from "@/hooks/use-stored-state";
 import { getRawSource, type Header, type Message } from "@/lib/tauri";
 import { cn } from "@/lib/utils";
-
-type View = "preview" | "text" | "html" | "headers" | "raw" | "links";
-
-const VIEWS: { id: View; label: string; shortcut: string }[] = [
-  { id: "preview", label: "Preview", shortcut: "1" },
-  { id: "text", label: "Text", shortcut: "2" },
-  { id: "html", label: "HTML", shortcut: "3" },
-  { id: "headers", label: "Headers", shortcut: "4" },
-  { id: "raw", label: "Raw", shortcut: "5" },
-  { id: "links", label: "Links", shortcut: "6" },
-];
+import { VIEWS, type View } from "@/lib/views";
 
 type Device = "desktop" | "mobile";
 
@@ -58,6 +48,7 @@ export function MessageViews({ message }: { message: Message }) {
     isDevice,
   );
   const available = VIEWS.filter((view) => hasContent(message, view.id));
+  const currentButton = useRef<HTMLButtonElement>(null);
   const current = available.find((view) => view.id === chosen) ?? available[0];
 
   function choose(view: View) {
@@ -69,35 +60,43 @@ export function MessageViews({ message }: { message: Message }) {
     setDevice(device === "desktop" ? "mobile" : "desktop");
   }
 
+  // In a narrow window the row scrolls, and a shortcut can choose a hidden view.
+  useEffect(() => {
+    currentButton.current?.scrollIntoView({
+      block: "nearest",
+      inline: "center",
+    });
+  }, [current?.id]);
+
+  const viewCommands = Object.fromEntries(
+    VIEWS.map(({ id }) => [`view-${id}`, () => choose(id)]),
+  );
   useMenuCommands({
-    "view-preview": () => choose("preview"),
-    "view-text": () => choose("text"),
-    "view-html": () => choose("html"),
-    "view-headers": () => choose("headers"),
-    "view-raw": () => choose("raw"),
-    "view-links": () => choose("links"),
+    ...viewCommands,
     "switch-preview-width": switchWidth,
   });
 
   return (
     <>
-      <div className="flex h-10 shrink-0 items-center border-b pr-2.5">
+      <div className="@container mt-2 flex h-10 shrink-0 items-center pr-2.5">
         <div
           role="group"
           aria-label="View"
-          className="flex h-full min-w-0 flex-1 items-center gap-1 overflow-x-auto px-2 [&::-webkit-scrollbar]:hidden"
+          className="flex h-full min-w-0 flex-1 items-center gap-1 overflow-x-auto mask-r-from-[calc(100%-1.5rem)] pr-6 pl-2 @max-lg:gap-0 [&::-webkit-scrollbar]:hidden"
         >
           {VIEWS.map((view) => (
             <button
               key={view.id}
+              ref={view === current ? currentButton : undefined}
               type="button"
               aria-pressed={view === current}
               disabled={!available.includes(view)}
               title={`${view.label} (⌘${view.shortcut})`}
               onClick={() => setChosen(view.id)}
               className={cn(
-                "h-7 shrink-0 rounded-md px-2 text-sm text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40",
-                view === current && "bg-accent text-foreground",
+                "relative h-7 shrink-0 rounded-md px-2 text-sm @max-lg:px-1.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40",
+                view === current &&
+                  "text-foreground after:absolute after:inset-x-2 after:bottom-0 @max-lg:after:inset-x-1.5 after:h-0.5 after:rounded-full after:bg-primary",
               )}
             >
               {view.label}
@@ -115,7 +114,7 @@ export function MessageViews({ message }: { message: Message }) {
                 key={id}
                 variant="ghost"
                 size="icon"
-                className="aria-pressed:bg-accent"
+                className="aria-pressed:text-primary"
                 aria-label={label}
                 title={`${label} (⇧⌘M)`}
                 aria-pressed={id === device}
@@ -127,12 +126,15 @@ export function MessageViews({ message }: { message: Message }) {
           </div>
         )}
       </div>
-      <ViewContent
-        key={`${message.id}-${current?.id}`}
-        message={message}
-        view={current?.id ?? "raw"}
-        device={device}
-      />
+      {/* When this does not fit, the whole pane scrolls. */}
+      <div className="flex min-h-60 flex-1 flex-col">
+        <ViewContent
+          key={`${message.id}-${current?.id}`}
+          message={message}
+          view={current?.id ?? "raw"}
+          device={device}
+        />
+      </div>
     </>
   );
 }
@@ -167,7 +169,7 @@ function Preview({ id, device }: { id: number; device: Device }) {
   // The sandbox has no script permission. `allow-popups` only lets a link that
   // opens a new tab reach the app, which opens it in the browser.
   return (
-    <div className="flex min-h-0 flex-1 justify-center bg-muted">
+    <div className="flex min-h-0 flex-1 justify-center px-4 pt-2 pb-4">
       <iframe
         key={String(settings.data.remoteContent)}
         title="Email preview"
@@ -175,9 +177,9 @@ function Preview({ id, device }: { id: number; device: Device }) {
         // `preview.rs` lets the frame open only an address with this query.
         src={`preview://localhost/${id}/?frame`}
         className={cn(
-          "h-full bg-white [color-scheme:light]",
+          "h-full rounded-lg bg-white ring-1 ring-border [color-scheme:light]",
           // Pixels, because the email must not follow the app's text size.
-          device === "mobile" ? "w-[375px] ring-1 ring-border" : "w-full",
+          device === "mobile" ? "w-[375px]" : "w-full",
         )}
       />
     </div>
@@ -190,10 +192,12 @@ function Headers({ headers }: { headers: Header[] }) {
   return (
     <div className="relative min-h-0 flex-1 overflow-auto">
       <CopyButton text={text} className="absolute top-2 right-4" />
-      <dl className="grid grid-cols-[minmax(6rem,max-content)_1fr] gap-x-4 gap-y-1.5 p-4 pr-28 text-xs select-text">
+      <dl className="grid grid-cols-[fit-content(40%)_minmax(0,1fr)] gap-x-4 gap-y-1.5 p-4 pr-28 text-xs select-text">
         {headers.map((header, index) => (
           <div key={index} className="contents">
-            <dt className="text-muted-foreground">{header.name}</dt>
+            <dt className="wrap-anywhere text-muted-foreground">
+              {header.name}
+            </dt>
             <dd className="min-w-0 font-mono break-words">{header.value}</dd>
           </div>
         ))}

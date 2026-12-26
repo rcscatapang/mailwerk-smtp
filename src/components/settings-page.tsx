@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bot,
   ChevronLeft,
+  Info,
   Keyboard,
   Monitor,
   Moon,
@@ -16,12 +17,14 @@ import { ConnectProject } from "@/components/connect-project";
 import { NumberForm } from "@/components/number-form";
 import { PortForm } from "@/components/port-form";
 import { SidebarButton } from "@/components/sidebar-button";
+import { DragStrip } from "@/components/drag-strip";
 import { useAgentAccess, useAgentAccessChange } from "@/hooks/use-agent-access";
 import { useJustDone } from "@/hooks/use-just-done";
 import { useServerState } from "@/hooks/use-server-state";
 import { useSettings } from "@/hooks/use-settings";
 import { serverProblem } from "@/lib/server-problem";
 import { SHORTCUT_GROUPS } from "@/lib/shortcuts";
+import type { Font } from "@/lib/font";
 import type { TextSize } from "@/lib/text-size";
 import {
   getLaunchAtLogin,
@@ -36,11 +39,11 @@ const MAX_MESSAGE_LIMIT = 4_294_967_295;
 
 type Section = "general" | "shortcuts" | "connect" | "agent";
 
-const SECTIONS: { id: Section; label: string; icon: LucideIcon }[] = [
-  { id: "general", label: "General", icon: SlidersHorizontal },
-  { id: "shortcuts", label: "Shortcuts", icon: Keyboard },
-  { id: "connect", label: "Connect a project", icon: Plug },
-  { id: "agent", label: "Connect an agent", icon: Bot },
+const SECTIONS: { id: Section; label: string; icon: ReactNode }[] = [
+  { id: "general", label: "General", icon: <SlidersHorizontal /> },
+  { id: "shortcuts", label: "Shortcuts", icon: <Keyboard /> },
+  { id: "connect", label: "Connect a project", icon: <Plug /> },
+  { id: "agent", label: "Connect an agent", icon: <Bot /> },
 ];
 
 interface Choice<T extends string> {
@@ -61,10 +64,19 @@ const TEXT_SIZES: Choice<TextSize>[] = [
   { value: "large", label: "Large" },
 ];
 
+const FONTS: Choice<Font>[] = [
+  { value: "system", label: "System" },
+  { value: "rounded", label: "Rounded" },
+  { value: "mono", label: "Mono" },
+];
+
 interface SettingsPageProps {
   sidebarWidth: number;
   textSize: TextSize;
   onTextSizeChange: (size: TextSize) => void;
+  font: Font;
+  onFontChange: (font: Font) => void;
+  onShowAbout: () => void;
   onClose: () => void;
 }
 
@@ -73,6 +85,9 @@ export function SettingsPage({
   sidebarWidth,
   textSize,
   onTextSizeChange,
+  font,
+  onFontChange,
+  onShowAbout,
   onClose,
 }: SettingsPageProps) {
   const [section, setSection] = useState<Section>("general");
@@ -90,32 +105,51 @@ export function SettingsPage({
       <nav
         aria-label="Settings"
         style={{ width: sidebarWidth }}
-        className="flex max-w-[25%] shrink-0 flex-col gap-4 overflow-y-auto border-r bg-muted/40 px-2 py-2.5"
+        className="flex max-w-[25%] min-w-max shrink-0 flex-col bg-sidebar"
       >
-        <SidebarButton icon={ChevronLeft} title="Back (Esc)" onClick={onClose}>
-          <span className="truncate">Back to mail</span>
-        </SidebarButton>
-        <ul className="space-y-0.5">
-          {SECTIONS.map(({ id, label, icon }) => (
-            <li key={id}>
-              <SidebarButton
-                icon={icon}
-                selected={id === section}
-                onClick={() => setSection(id)}
-              >
-                <span className="truncate" title={label}>
-                  {label}
-                </span>
-              </SidebarButton>
-            </li>
-          ))}
-        </ul>
+        <DragStrip />
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-2 pb-2.5">
+          <SidebarButton
+            icon={<ChevronLeft />}
+            title="Back (Esc)"
+            onClick={onClose}
+          >
+            <span className="truncate">Back to mail</span>
+          </SidebarButton>
+          <ul className="space-y-0.5">
+            {SECTIONS.map(({ id, label, icon }) => (
+              <li key={id}>
+                <SidebarButton
+                  icon={icon}
+                  selected={id === section}
+                  onClick={() => setSection(id)}
+                >
+                  <span className="truncate" title={label}>
+                    {label}
+                  </span>
+                </SidebarButton>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="shrink-0 px-2 py-2.5">
+          <SidebarButton icon={<Info />} onClick={onShowAbout}>
+            <span className="truncate">About Mailwerk</span>
+          </SidebarButton>
+        </div>
       </nav>
-      <main className="min-w-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-2xl px-6 pb-6">
-          <h1 className="flex h-13 items-center text-base font-semibold">
+      {/* The space for a scrollbar is always kept, so that every section is
+          centered in the same place. */}
+      <main className="min-w-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
+        <header
+          data-tauri-drag-region="deep"
+          className="sticky top-0 z-10 bg-background"
+        >
+          <h1 className="mx-auto flex h-13 max-w-2xl items-center px-6 text-base font-semibold">
             {SECTIONS.find(({ id }) => id === section)?.label}
           </h1>
+        </header>
+        <div className="mx-auto max-w-2xl px-6 pt-3 pb-6">
           {section === "general" && (
             <div className="space-y-6">
               <SettingGroup>
@@ -126,6 +160,13 @@ export function SettingsPage({
                   choices={TEXT_SIZES}
                   value={textSize}
                   onChange={onTextSizeChange}
+                />
+                <ChoiceRow
+                  label="Font"
+                  hint="Email previews keep their own fonts."
+                  choices={FONTS}
+                  value={font}
+                  onChange={onFontChange}
                 />
                 <LaunchAtLogin />
               </SettingGroup>
@@ -165,7 +206,7 @@ function SettingGroup({ title, children }: SettingGroupProps) {
   return (
     <section className="space-y-2">
       {title && <h2 className="text-sm font-semibold">{title}</h2>}
-      <div className="divide-y rounded-lg border">{children}</div>
+      <div className="rounded-xl bg-muted py-1">{children}</div>
     </section>
   );
 }
@@ -193,7 +234,11 @@ function SettingRow({
           <label htmlFor={controlId}>{label}</label>
           {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
         </div>
-        <div className="max-w-[60%] shrink-0">{children}</div>
+        {/* A form's button goes left of its field, so that the field lines up
+            with the other controls. */}
+        <div className="max-w-[60%] shrink-0 [&_button[type=submit]]:order-first">
+          {children}
+        </div>
       </div>
       {error != null && (
         <p role="alert" className="pt-1.5 text-destructive">
@@ -249,12 +294,12 @@ function ChoiceRow<T extends string>({
       <div
         role="radiogroup"
         aria-label={label}
-        className="grid h-7 w-64 auto-cols-fr grid-flow-col rounded-md border border-input p-0.5"
+        className="grid h-7 w-64 auto-cols-fr grid-flow-col rounded-md bg-foreground/6 p-0.5"
       >
         {choices.map(({ value, label, icon: Icon }) => (
           <label
             key={value}
-            className="relative flex items-center justify-center gap-1.5 rounded-sm text-muted-foreground has-checked:bg-accent has-checked:text-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring"
+            className="relative flex items-center justify-center gap-1.5 rounded-sm text-muted-foreground has-checked:bg-background has-checked:text-foreground has-checked:shadow-xs dark:has-checked:bg-foreground/15 has-focus-visible:ring-2 has-focus-visible:ring-ring"
           >
             <input
               type="radio"
@@ -287,7 +332,7 @@ function ServerPort() {
       }
       controlId={id}
     >
-      <PortForm id={id} port={server.port} />
+      <PortForm id={id} server={server} />
     </SettingRow>
   );
 }
@@ -307,7 +352,7 @@ function Shortcuts() {
                 {keys.map((key) => (
                   <kbd
                     key={key}
-                    className="min-w-6 rounded-sm border bg-muted px-1.5 py-0.5 text-center font-sans text-xs text-muted-foreground"
+                    className="min-w-6 rounded-sm bg-foreground/6 px-1.5 py-0.5 text-center font-sans text-xs text-muted-foreground"
                   >
                     {key}
                   </kbd>

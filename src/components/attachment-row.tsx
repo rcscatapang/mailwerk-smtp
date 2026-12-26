@@ -6,6 +6,27 @@ import { useJustDone } from "@/hooks/use-just-done";
 import { formatSize } from "@/lib/format";
 import { saveAttachment, type Message } from "@/lib/tauri";
 
+/** With more than this, some may be out of view, so the row says how many. */
+const MAX_UNCOUNTED = 3;
+
+/** How much of the end of a name always shows, such as "-final-1.xlsx". */
+const NAME_END = 14;
+
+/** Shortens a long name in the middle, because similar names often differ at the end. */
+function FileName({ name }: { name: string }) {
+  const characters = Array.from(name);
+  return (
+    <span className="flex min-w-0">
+      <span className="truncate">
+        {characters.slice(0, -NAME_END).join("")}
+      </span>
+      <span className="shrink-0 whitespace-pre">
+        {characters.slice(-NAME_END).join("")}
+      </span>
+    </span>
+  );
+}
+
 /** Clicking an attachment asks where to save it. Mailwerk never opens one. */
 export function AttachmentRow({ message }: { message: Message }) {
   const save = useMutation({
@@ -15,8 +36,13 @@ export function AttachmentRow({ message }: { message: Message }) {
   if (message.attachments.length === 0) return null;
 
   return (
-    <section aria-label="Attachments" className="px-4 pb-2">
+    <section aria-label="Attachments" className="px-4 pt-3">
       <ul className="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto">
+        {message.attachments.length > MAX_UNCOUNTED && (
+          <li className="self-center pr-1 text-xs text-muted-foreground">
+            {message.attachments.length} attachments
+          </li>
+        )}
         {message.attachments.map(({ part, name, contentType, size }) => (
           <li key={part} className="max-w-full">
             <Button
@@ -29,7 +55,7 @@ export function AttachmentRow({ message }: { message: Message }) {
               <CheckSwap done={justSaved && save.variables === part}>
                 <Paperclip aria-hidden />
               </CheckSwap>
-              <span className="min-w-0 truncate">{name}</span>
+              <FileName name={name} />
               <span className="max-w-32 shrink-0 truncate font-normal text-muted-foreground">
                 {contentType}
               </span>

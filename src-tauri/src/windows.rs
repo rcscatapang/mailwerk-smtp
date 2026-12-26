@@ -7,6 +7,7 @@ use tauri::{ActivationPolicy, AppHandle, Emitter, Manager, Window, WindowEvent};
 const MAIN: &str = "main";
 
 const SHOW_SETTINGS_EVENT: &str = "show-settings";
+const SHOW_ABOUT_EVENT: &str = "show-about";
 
 /// The Dock icon comes first, because macOS does not focus the windows of an
 /// app without one.
@@ -24,6 +25,14 @@ pub fn show_main(app: &AppHandle) {
 pub fn show_settings(app: &AppHandle) {
     if let Err(error) = app.emit(SHOW_SETTINGS_EVENT, ()) {
         eprintln!("could not open Settings: {error}");
+    }
+    show_main(app);
+}
+
+/// About is a dialog in the main window.
+pub fn show_about(app: &AppHandle) {
+    if let Err(error) = app.emit(SHOW_ABOUT_EVENT, ()) {
+        eprintln!("could not open About: {error}");
     }
     show_main(app);
 }

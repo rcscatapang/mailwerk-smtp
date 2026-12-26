@@ -2,25 +2,29 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useReducer,
   useRef,
   useState,
 } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCheck, Ellipsis, Settings } from "lucide-react";
+import { Settings } from "lucide-react";
 import { ConnectProject } from "@/components/connect-project";
+import { ListHeader } from "@/components/list-header";
 import { MailboxList } from "@/components/mailbox-list";
-import { MessageList } from "@/components/message-list";
+import { MESSAGE_LIST_ID, MessageList } from "@/components/message-list";
 import { MessagePane } from "@/components/message-pane";
 import { PaneDivider } from "@/components/pane-divider";
-import { SearchField } from "@/components/search-field";
 import { ServerProblem, ServerStatus } from "@/components/server-status";
+import { DragStrip } from "@/components/drag-strip";
 import { SettingsPage } from "@/components/settings-page";
 import { Button } from "@/components/ui/button";
 import { useMenuCommands } from "@/hooks/use-menu-commands";
 import { useStoredState } from "@/hooks/use-stored-state";
 import { useTauriEvent } from "@/hooks/use-tauri-event";
+import { FONT_FAMILIES, isFont, type Font } from "@/lib/font";
 import { showMailboxMenu } from "@/lib/mailbox-menu";
 import { showMessageMenu } from "@/lib/message-menu";
+import { nearestMessage } from "@/lib/nearest-message";
 import {
   isTextSize,
   ROOT_FONT_SIZES,
@@ -41,7 +45,7 @@ import {
   setRead,
 } from "@/lib/tauri";
 
-const MAILBOXES = { min: 140, max: 320 };
+const MAILBOXES = { min: 180, max: 320 };
 /** Messages passed while an arrow key is held down stay unread. */
 const READ_AFTER_MS = 200;
 const MESSAGES = { min: 220, max: 520 };
@@ -57,13 +61,14 @@ function handlesKeys(target: EventTarget | null) {
   );
 }
 
-export function MailWindow() {
+export function MailWindow({ onShowAbout }: { onShowAbout: () => void }) {
   const queryClient = useQueryClient();
-  const [mailboxesWidth, setMailboxesWidth] = useStoredState(
+  const [storedWidth, setMailboxesWidth] = useStoredState(
     "mailboxes-width",
     200,
     isNumber,
   );
+  const mailboxesWidth = Math.max(MAILBOXES.min, storedWidth);
   const [messagesWidth, setMessagesWidth] = useStoredState(
     "messages-width",
     320,
@@ -80,16 +85,32 @@ export function MailWindow() {
     isTextSize,
   );
   const rootFontSize = ROOT_FONT_SIZES[textSize];
+  const [font, setFont] = useStoredState<Font>("font", "system", isFont);
   const [search, setSearch] = useState("");
-  /** A new key empties the search field. */
+  /** A new key empties and closes the search field. */
   const [searchKey, setSearchKey] = useState(0);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [, redraw] = useReducer((count: number) => count + 1, 0);
+
+  // The day or the time zone may have changed since the times were drawn.
+  useEffect(() => {
+    window.addEventListener("focus", redraw);
+    return () => window.removeEventListener("focus", redraw);
+  }, []);
 
   // The email preview is a separate document, so it keeps its own size.
   useLayoutEffect(() => {
     document.documentElement.style.fontSize = `${rootFontSize}px`;
   }, [rootFontSize]);
+
+  // Code keeps the mono font, and the email preview keeps its own fonts.
+  useLayoutEffect(() => {
+    document.documentElement.style.setProperty(
+      "--font-sans",
+      FONT_FAMILIES[font],
+    );
+  }, [font]);
 
   const mailboxes = useQuery({
     queryKey: ["mailboxes"],
@@ -106,6 +127,10 @@ export function MailWindow() {
   });
 
   const saveFromMenu = useMutation({ mutationFn: saveMessage });
+  const action = useMutation({
+    mutationFn: (change: () => Promise<void>) => change(),
+  });
+  const run = action.mutate;
 
   const refresh = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ["mailboxes"] });
@@ -134,11 +159,11 @@ export function MailWindow() {
   useEffect(() => {
     if (selectedId === null) return;
     const timer = setTimeout(
-      () => void setRead(selectedId, true),
+      () => run(() => setRead(selectedId, true)),
       READ_AFTER_MS,
     );
     return () => clearTimeout(timer);
-  }, [selectedId]);
+  }, [selectedId, run]);
 
   useEffect(() => {
     // The list is not on screen, so its keys must not delete or open mail.
@@ -148,7 +173,7 @@ export function MailWindow() {
       // Holding the key down must not empty the mailbox.
       if (event.key === "Backspace" && selectedId !== null && !event.repeat) {
         event.preventDefault();
-        void deleteMessage(selectedId);
+        run(() => deleteMessage(selectedId));
         return;
       }
       // The menu bar uses the arrow keys with modifiers.
@@ -170,11 +195,23 @@ export function MailWindow() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [messages.data, selectedId, showSettings]);
+  }, [messages.data, selectedId, showSettings, run]);
 
   function toggleRead() {
     const message = messages.data?.find(({ id }) => id === selectedId);
-    if (message) void setRead(message.id, !message.isRead);
+    if (message) run(() => setRead(message.id, !message.isRead));
+  }
+
+  /**
+   * Opens the message `step` rows below, or above when negative. Also moves the
+   * focus to the list, because a clicked email keeps the arrow and Delete keys.
+   */
+  function openNearby(step: number) {
+    const ids = messages.data?.map(({ id }) => id) ?? [];
+    const current = selectedId === null ? -1 : ids.indexOf(selectedId);
+    const next = ids[Math.max(0, current + step)];
+    if (next !== undefined) setSelectedId(next);
+    document.getElementById(MESSAGE_LIST_ID)?.focus();
   }
 
   useMenuCommands({
@@ -183,8 +220,10 @@ export function MailWindow() {
     "normal-text": () => setTextSize("normal"),
     // The mail is not on screen while Settings is open.
     ...(!showSettings && {
+      "previous-message": () => openNearby(-1),
+      "next-message": () => openNearby(1),
       "toggle-read": toggleRead,
-      "mark-all-read": () => void markAllRead(mailboxId),
+      "mark-all-read": () => run(() => markAllRead(mailboxId)),
     }),
   });
 
@@ -205,11 +244,7 @@ export function MailWindow() {
       void queryClient.invalidateQueries({ queryKey: ["message", selectedId] });
       return;
     }
-    const nearest = [
-      ...before.ids.slice(index + 1),
-      ...before.ids.slice(0, index).reverse(),
-    ];
-    setSelectedId(nearest.find((id) => remaining.has(id)) ?? null);
+    setSelectedId(nearestMessage(before.ids, selectedId, remaining));
   }, [messages.data, listKey, selectedId, queryClient]);
 
   function selectMailbox(id: number | null) {
@@ -223,141 +258,126 @@ export function MailWindow() {
         sidebarWidth={mailboxesWidth}
         textSize={textSize}
         onTextSizeChange={setTextSize}
+        font={font}
+        onFontChange={setFont}
+        onShowAbout={onShowAbout}
         onClose={() => setShowSettings(false)}
       />
     );
   }
 
-  const error = mailboxes.error ?? messages.error ?? saveFromMenu.error;
+  const error =
+    mailboxes.error ?? messages.error ?? action.error ?? saveFromMenu.error;
   const mailbox = mailboxes.data?.find(({ id }) => id === mailboxId);
   const mailboxName = mailbox?.name ?? "All mail";
-  const hasUnread = (mailbox ? [mailbox] : mailboxes.data)?.some(
+  const hasUnread = (mailbox ? [mailbox] : (mailboxes.data ?? [])).some(
     ({ unread }) => unread > 0,
   );
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden select-none">
-      <ServerProblem />
-      <div className="flex min-h-0 flex-1">
-        <aside
-          style={{ width: mailboxesWidth }}
-          className="flex max-w-[25%] shrink-0 flex-col bg-muted/40"
-        >
-          <MailboxList
-            mailboxes={mailboxes.data ?? []}
-            selectedId={mailboxId}
-            onSelect={selectMailbox}
-            onShowMenu={(mailbox) => void showMailboxMenu(mailbox)}
-          />
-          <footer className="flex h-10 shrink-0 items-center justify-between gap-2 border-t pr-2.5 pl-4 text-xs text-muted-foreground">
-            <ServerStatus />
-            <Button
-              variant="ghost"
-              size="icon"
-              className="ml-auto"
-              aria-label="Settings"
-              title="Settings (⌘,)"
-              onClick={() => setShowSettings(true)}
-            >
-              <Settings aria-hidden />
-            </Button>
-          </footer>
-        </aside>
-        <PaneDivider
-          label="Resize mailboxes"
-          width={mailboxesWidth}
-          onResize={setMailboxesWidth}
-          {...MAILBOXES}
+    <div className="flex h-screen overflow-hidden select-none">
+      <aside
+        style={{ width: mailboxesWidth }}
+        className="flex max-w-[25%] shrink-0 flex-col bg-sidebar"
+      >
+        <DragStrip />
+        <MailboxList
+          mailboxes={mailboxes.data ?? []}
+          selectedId={mailboxId}
+          onSelect={selectMailbox}
+          onShowMenu={(mailbox) => void showMailboxMenu(mailbox, run)}
         />
-        {mailboxes.data?.length === 0 ? (
-          <FirstRun />
-        ) : (
-          <>
-            <section
-              style={{ width: messagesWidth }}
-              className="flex max-w-[40%] shrink-0 flex-col"
-            >
-              <header>
-                <div className="flex h-13 items-center gap-1 pr-2.5 pl-4">
-                  <h2 className="mr-auto truncate text-base font-semibold">
-                    {mailboxName}
-                  </h2>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Mark all as read"
-                    title="Mark all as read (⌥⌘U)"
-                    disabled={!hasUnread}
-                    onClick={() => void markAllRead(mailboxId)}
-                  >
-                    <CheckCheck aria-hidden />
-                  </Button>
-                  {mailbox && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label="Mailbox actions"
-                      title="Mailbox actions"
-                      onClick={() => void showMailboxMenu(mailbox)}
-                    >
-                      <Ellipsis aria-hidden />
-                    </Button>
-                  )}
-                </div>
-                <div className="flex h-10 flex-col justify-center border-b px-4">
-                  <SearchField
-                    key={searchKey}
-                    initial={search}
-                    onSearch={setSearch}
-                  />
-                </div>
-              </header>
-              {mailbox?.name === NO_PROJECT && (
-                <p className="border-b px-4 py-2 text-xs text-muted-foreground">
-                  Sent without a username. Set MAIL_USERNAME in a project to
-                  give it its own mailbox.
-                </p>
-              )}
-              {error && (
-                <p role="alert" className="p-4 text-sm text-destructive">
-                  {String(error)}
-                </p>
-              )}
-              {messages.data?.length === 0 && (
-                <p className="m-auto max-w-full p-4 text-center text-sm break-words text-muted-foreground">
-                  {search
-                    ? `No messages in ${mailboxName} match "${search}".`
-                    : "No messages yet."}
-                </p>
-              )}
-              {!!messages.data?.length && (
-                <MessageList
-                  key={listKey}
-                  messages={messages.data}
-                  selectedId={selectedId}
-                  onSelect={setSelectedId}
-                  onShowMenu={(message) =>
-                    void showMessageMenu(message, saveFromMenu.mutate)
-                  }
-                  showMailbox={mailboxId === null}
-                  rootFontSize={rootFontSize}
+        <footer className="flex h-10 shrink-0 items-center justify-between gap-2 pr-2.5 pl-4 text-xs text-muted-foreground">
+          <ServerStatus />
+          <Button
+            variant="ghost"
+            size="icon"
+            className="ml-auto"
+            aria-label="Settings"
+            title="Settings (⌘,)"
+            onClick={() => setShowSettings(true)}
+          >
+            <Settings aria-hidden />
+          </Button>
+        </footer>
+      </aside>
+      <PaneDivider
+        label="Resize mailboxes"
+        width={mailboxesWidth}
+        onResize={setMailboxesWidth}
+        {...MAILBOXES}
+      />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <ServerProblem />
+        <div className="flex min-h-0 flex-1">
+          {mailboxes.data?.length === 0 ? (
+            <FirstRun />
+          ) : (
+            <>
+              <section
+                style={{ width: messagesWidth }}
+                className="flex max-w-[40%] shrink-0 flex-col"
+              >
+                <ListHeader
+                  key={searchKey}
+                  mailbox={mailbox}
+                  mailboxName={mailboxName}
+                  hasUnread={hasUnread}
+                  search={search}
+                  onSearch={setSearch}
+                  run={run}
                 />
-              )}
-            </section>
-            <PaneDivider
-              label="Resize messages"
-              width={messagesWidth}
-              onResize={setMessagesWidth}
-              {...MESSAGES}
-            />
-            <main className="flex min-w-0 flex-1 flex-col">
-              <MessagePane
-                id={selectedId}
-                onDelete={(id) => void deleteMessage(id)}
+                {mailbox?.name === NO_PROJECT && (
+                  <p className="pr-4 pb-2 pl-7 text-xs text-muted-foreground">
+                    Sent without a username. Set MAIL_USERNAME in a project to
+                    give it its own mailbox.
+                  </p>
+                )}
+                {error && (
+                  <p
+                    role="alert"
+                    className="py-2 pr-4 pl-7 text-sm wrap-anywhere text-destructive"
+                  >
+                    {String(error)}
+                  </p>
+                )}
+                {messages.data?.length === 0 && (
+                  <p className="m-auto max-w-full p-4 text-center text-sm break-words text-muted-foreground">
+                    {search
+                      ? `No messages in ${mailboxName} match "${search}".`
+                      : "No messages yet."}
+                  </p>
+                )}
+                {!!messages.data?.length && (
+                  <MessageList
+                    key={listKey}
+                    messages={messages.data}
+                    selectedId={selectedId}
+                    onSelect={setSelectedId}
+                    onShowMenu={(message) =>
+                      void showMessageMenu(message, run, saveFromMenu.mutate)
+                    }
+                    showMailbox={mailboxId === null}
+                    run={run}
+                    rootFontSize={rootFontSize}
+                  />
+                )}
+              </section>
+              <PaneDivider
+                label="Resize messages"
+                width={messagesWidth}
+                onResize={setMessagesWidth}
+                {...MESSAGES}
               />
-            </main>
-          </>
-        )}
+              <main className="flex min-w-0 flex-1 flex-col overflow-y-auto border-l">
+                <MessagePane
+                  id={selectedId}
+                  onDelete={(id) => run(() => deleteMessage(id))}
+                />
+              </main>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -365,16 +385,21 @@ export function MailWindow() {
 
 function FirstRun() {
   return (
-    <main className="min-w-0 flex-1 overflow-y-auto">
-      <div className="mx-auto max-w-lg space-y-6 px-6 py-12">
-        <div className="space-y-1">
-          <h1 className="text-lg font-semibold">Connect your first project</h1>
-          <p className="text-sm text-muted-foreground">
-            Mail that your project sends to Mailwerk appears here. It is never
-            delivered to anyone.
-          </p>
+    <main className="flex min-w-0 flex-1 flex-col">
+      <DragStrip />
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-lg space-y-6 px-6 pb-12">
+          <div className="space-y-1">
+            <h1 className="text-lg font-semibold">
+              Connect your first project
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              Mail that your project sends to Mailwerk appears here. It is never
+              delivered to anyone.
+            </p>
+          </div>
+          <ConnectProject />
         </div>
-        <ConnectProject />
       </div>
     </main>
   );

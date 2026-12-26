@@ -2,10 +2,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { NumberForm } from "@/components/number-form";
 import { useJustDone } from "@/hooks/use-just-done";
 import { serverProblem } from "@/lib/server-problem";
-import { changePort } from "@/lib/tauri";
+import { changePort, type ServerState } from "@/lib/tauri";
 
 /** The caller labels the field with `id`. */
-export function PortForm({ id, port }: { id: string; port: number }) {
+export function PortForm({ id, server }: { id: string; server: ServerState }) {
   const queryClient = useQueryClient();
   const change = useMutation({
     mutationFn: changePort,
@@ -23,12 +23,13 @@ export function PortForm({ id, port }: { id: string; port: number }) {
 
   return (
     <NumberForm
-      key={port}
+      key={server.port}
       id={id}
       buttonLabel="Use this port"
-      initial={port}
+      initial={server.port}
       min={1024}
       max={65535}
+      canRetry={server.status !== "listening"}
       isPending={change.isPending}
       justSaved={justSaved}
       problem={

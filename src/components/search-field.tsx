@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Search } from "lucide-react";
+import { Search, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useMenuCommands } from "@/hooks/use-menu-commands";
 
@@ -10,10 +11,12 @@ interface SearchFieldProps {
   /** The text it starts with. */
   initial: string;
   onSearch: (text: string) => void;
+  /** `returnFocus` is true when the user closed it, not when it lost the focus. */
+  onClose: (returnFocus: boolean) => void;
 }
 
-/** Focused by Cmd+F. Escape clears it. */
-export function SearchField({ initial, onSearch }: SearchFieldProps) {
+/** Takes the focus when it opens empty. Escape clears and closes it. */
+export function SearchField({ initial, onSearch, onClose }: SearchFieldProps) {
   const input = useRef<HTMLInputElement>(null);
   const [text, setText] = useState(initial);
 
@@ -24,14 +27,19 @@ export function SearchField({ initial, onSearch }: SearchFieldProps) {
 
   useMenuCommands({ search: () => input.current?.select() });
 
-  function clear() {
-    setText("");
+  function close(returnFocus: boolean) {
     onSearch("");
-    input.current?.blur();
+    onClose(returnFocus);
+  }
+
+  function onBlur() {
+    // Another app took the focus. The field gets it back with the window.
+    if (!document.hasFocus()) return;
+    if (text.trim() === "") close(false);
   }
 
   return (
-    <div className="relative">
+    <div className="relative min-w-0 flex-1">
       <Search
         aria-hidden
         className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground"
@@ -42,13 +50,25 @@ export function SearchField({ initial, onSearch }: SearchFieldProps) {
         aria-label="Search messages"
         placeholder="Search"
         title="Search messages (⌘F)"
-        className="pl-7"
+        className="pr-8 pl-7 [&::-webkit-search-cancel-button]:appearance-none"
+        autoFocus={initial === ""}
         spellCheck={false}
         autoComplete="off"
         value={text}
         onChange={(event) => setText(event.target.value)}
-        onKeyDown={(event) => event.key === "Escape" && clear()}
+        onKeyDown={(event) => event.key === "Escape" && close(true)}
+        onBlur={onBlur}
       />
+      <Button
+        variant="ghost"
+        size="icon"
+        className="absolute top-0 right-0"
+        aria-label="Close search"
+        title="Close search (Esc)"
+        onClick={() => close(true)}
+      >
+        <X aria-hidden />
+      </Button>
     </div>
   );
 }

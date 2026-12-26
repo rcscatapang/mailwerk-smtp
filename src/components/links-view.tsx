@@ -20,7 +20,7 @@ export function LinksView({ message }: { message: Message }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center gap-3 border-b px-4 py-1.5 text-xs text-muted-foreground">
+      <div className="flex items-center gap-3 px-4 py-1.5 text-xs text-muted-foreground">
         <Button
           variant="outline"
           disabled={!canCheck || check.isFetching}
@@ -47,7 +47,7 @@ export function LinksView({ message }: { message: Message }) {
               {OPENS.test(url) ? (
                 <a
                   href={url}
-                  className="break-all text-blue-600 hover:underline dark:text-blue-400"
+                  className="break-all text-primary hover:underline"
                 >
                   {url}
                 </a>

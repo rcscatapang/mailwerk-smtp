@@ -10,7 +10,10 @@ interface PaneDividerProps {
   onResize: (width: number) => void;
 }
 
-/** Sits on the right edge of the pane it resizes. */
+/**
+ * Sits on the right edge of the pane it resizes. Shows only with the focus.
+ * Starts below the headers, because a drag there moves the window.
+ */
 export function PaneDivider({
   label,
   width,
@@ -47,7 +50,7 @@ export function PaneDivider({
       }}
       onPointerMove={onPointerMove}
       onKeyDown={onKeyDown}
-      className="relative w-px shrink-0 cursor-col-resize bg-border outline-none after:absolute after:inset-y-0 after:-left-1 after:w-2 focus-visible:bg-ring focus-visible:after:bg-ring/50"
+      className="relative mt-13 w-px shrink-0 cursor-col-resize outline-none after:absolute after:inset-y-0 after:-left-1 after:w-2 focus-visible:bg-ring focus-visible:after:bg-ring/50"
     />
   );
 }

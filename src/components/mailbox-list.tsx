@@ -1,7 +1,9 @@
-import { useEffect, useRef } from "react";
-import { BellOff, Inbox, Mails, type LucideIcon } from "lucide-react";
+import { useEffect, useRef, type ReactNode } from "react";
+import { BellOff, Mails } from "lucide-react";
+import { ProjectMark } from "@/components/project-mark";
 import { SidebarButton } from "@/components/sidebar-button";
 import { useMenuCommands } from "@/hooks/use-menu-commands";
+import { formatCount } from "@/lib/format";
 import { NO_PROJECT, type Mailbox } from "@/lib/tauri";
 
 interface MailboxListProps {
@@ -38,7 +40,7 @@ export function MailboxList({
   const mailboxRow = (mailbox: Mailbox) => (
     <MailboxRow
       key={mailbox.id}
-      icon={Inbox}
+      icon={<ProjectMark mailboxId={mailbox.id} name={mailbox.name} />}
       name={mailbox.name}
       unread={mailbox.unread}
       muted={mailbox.muted}
@@ -51,11 +53,11 @@ export function MailboxList({
   return (
     <nav
       aria-label="Mailboxes"
-      className="min-h-0 flex-1 overflow-y-auto px-2 py-2.5"
+      className="min-h-0 flex-1 overflow-y-auto px-2 pb-2.5"
     >
       <ul className="space-y-0.5">
         <MailboxRow
-          icon={Mails}
+          icon={<Mails />}
           name="All mail"
           unread={allUnread}
           selected={selectedId === null}
@@ -81,7 +83,7 @@ export function MailboxList({
 }
 
 interface MailboxRowProps {
-  icon: LucideIcon;
+  icon: ReactNode;
   name: string;
   unread: number;
   muted?: boolean;
@@ -117,7 +119,7 @@ function MailboxRow({
           onShowMenu?.();
         }}
       >
-        <span className="truncate" title={name}>
+        <span dir="auto" className="truncate" title={name}>
           {name}
         </span>
         {muted && (
@@ -131,7 +133,7 @@ function MailboxRow({
         )}
         {unread > 0 && (
           <span className="ml-auto text-xs text-muted-foreground tabular-nums">
-            {unread.toLocaleString()}
+            {formatCount(unread)}
             <span className="sr-only"> unread</span>
           </span>
         )}

@@ -1,20 +1,26 @@
 import { Menu } from "@tauri-apps/api/menu";
-import { deleteMessage, setRead, type MessageSummary } from "@/lib/tauri";
+import {
+  deleteMessage,
+  setRead,
+  type MessageSummary,
+  type RunAction,
+} from "@/lib/tauri";
 
 /** Opens a native menu at the pointer. */
 export async function showMessageMenu(
   { id, isRead }: MessageSummary,
+  run: RunAction,
   onSave: (id: number) => void,
 ): Promise<void> {
   const menu = await Menu.new({
     items: [
       {
         text: isRead ? "Mark as Unread" : "Mark as Read",
-        action: () => void setRead(id, !isRead),
+        action: () => run(() => setRead(id, !isRead)),
       },
       { text: "Save as .eml…", action: () => onSave(id) },
       { item: "Separator" },
-      { text: "Delete", action: () => void deleteMessage(id) },
+      { text: "Delete", action: () => run(() => deleteMessage(id)) },
     ],
   });
   await menu.popup();

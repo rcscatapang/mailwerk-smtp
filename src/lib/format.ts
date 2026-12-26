@@ -1,22 +1,40 @@
-const time = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
-const day = new Intl.DateTimeFormat(undefined, {
-  month: "short",
-  day: "numeric",
-});
-const full = new Intl.DateTimeFormat(undefined, {
+const TIME: Intl.DateTimeFormatOptions = { timeStyle: "short" };
+const DAY: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" };
+const DAY_AND_YEAR: Intl.DateTimeFormatOptions = { ...DAY, year: "numeric" };
+const FULL: Intl.DateTimeFormatOptions = {
   dateStyle: "medium",
   timeStyle: "medium",
+};
+
+const compact = new Intl.NumberFormat(undefined, {
+  notation: "compact",
+  maximumFractionDigits: 0,
 });
 
-export function formatFullTime(iso: string): string {
-  return full.format(new Date(iso));
+/**
+ * Reads the time zone of the Mac each time. A shared `Intl.DateTimeFormat`
+ * would keep the zone that the app started in.
+ */
+function format(date: Date, options: Intl.DateTimeFormatOptions): string {
+  return date.toLocaleString(undefined, options);
 }
 
-/** The time for today's mail, and the date for older mail. */
+export function formatFullTime(iso: string): string {
+  return format(new Date(iso), FULL);
+}
+
+/** The time for today's mail, and the date for older mail. Names another year. */
 export function formatShortTime(iso: string): string {
   const date = new Date(iso);
-  const isToday = date.toDateString() === new Date().toDateString();
-  return isToday ? time.format(date) : day.format(date);
+  const now = new Date();
+  if (date.toDateString() === now.toDateString()) return format(date, TIME);
+  if (date.getFullYear() === now.getFullYear()) return format(date, DAY);
+  return format(date, DAY_AND_YEAR);
+}
+
+/** Short enough for the sidebar, such as "12K". Exact below 10,000. */
+export function formatCount(count: number): string {
+  return count < 10_000 ? count.toLocaleString() : compact.format(count);
 }
 
 export function subjectText(subject: string | null): string {

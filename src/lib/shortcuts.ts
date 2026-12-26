@@ -1,3 +1,5 @@
+import { VIEWS } from "@/lib/views";
+
 interface ShortcutGroup {
   title: string;
   shortcuts: { label: string; keys: string[] }[];
@@ -9,6 +11,10 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
     title: "Messages",
     shortcuts: [
       { label: "Previous or next message", keys: ["↑", "↓"] },
+      {
+        label: "Previous or next message, after a click in the email",
+        keys: ["⌃⌘↑", "⌃⌘↓"],
+      },
       { label: "Newest or oldest message", keys: ["Home", "End"] },
       { label: "Mark as read or unread", keys: ["⇧⌘U"] },
       { label: "Show or hide details", keys: ["⌘I"] },
@@ -28,8 +34,8 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
     title: "View",
     shortcuts: [
       {
-        label: "Preview, Text, HTML, Headers, Raw, or Links",
-        keys: ["⌘1", "⌘2", "⌘3", "⌘4", "⌘5", "⌘6"],
+        label: `Views, from ${VIEWS[0].label} to ${VIEWS[VIEWS.length - 1].label}`,
+        keys: VIEWS.map(({ shortcut }) => `⌘${shortcut}`),
       },
       { label: "Switch between desktop and mobile width", keys: ["⇧⌘M"] },
       { label: "Larger or smaller text", keys: ["⌘=", "⌘-"] },

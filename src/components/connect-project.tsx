@@ -39,7 +39,7 @@ export function ConnectProject() {
             id={stackFieldId}
             value={stackId}
             onChange={(event) => setStackId(event.target.value as StackId)}
-            className="h-7 w-full appearance-none rounded-md border border-input bg-transparent pr-8 pl-2.5 text-sm shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
+            className="h-7 w-full appearance-none rounded-md border border-input bg-transparent pr-8 pl-2.5 text-sm transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
           >
             {STACK_IDS.map((id) => (
               <option key={id} value={id}>

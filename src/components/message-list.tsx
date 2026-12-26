@@ -6,21 +6,33 @@ import {
   type WheelEvent,
 } from "react";
 import { Mail, MailOpen, Trash2 } from "lucide-react";
+import { ProjectMark } from "@/components/project-mark";
 import { useMouseDrag } from "@/hooks/use-mouse-drag";
 import { formatShortTime, subjectText } from "@/lib/format";
-import { deleteMessage, setRead, type MessageSummary } from "@/lib/tauri";
+import {
+  deleteMessage,
+  setRead,
+  type MessageSummary,
+  type RunAction,
+} from "@/lib/tauri";
 import { cn } from "@/lib/utils";
 
 /** Relative to the root font size, like the text in the row. */
-const ROW_HEIGHT_REM = 4.5;
+const ROW_HEIGHT_REM = 3.375;
+/** The space between two rows, in pixels. It is part of the row height. */
+const ROW_GAP = 2;
 /** Extra rows drawn above and below, so fast scrolling shows no gaps. */
 const OVERSCAN = 6;
+
+export const MESSAGE_LIST_ID = "message-list";
 
 interface MessageListProps {
   messages: MessageSummary[];
   selectedId: number | null;
   onSelect: (id: number) => void;
   onShowMenu: (message: MessageSummary) => void;
+  run: RunAction;
+  /** Rows name the mailbox and recipients in All mail, or else the sender. */
   showMailbox: boolean;
   /** In pixels. */
   rootFontSize: number;
@@ -32,6 +44,7 @@ export function MessageList({
   selectedId,
   onSelect,
   onShowMenu,
+  run,
   showMailbox,
   rootFontSize,
 }: MessageListProps) {
@@ -100,6 +113,7 @@ export function MessageList({
   return (
     <div
       ref={scroller}
+      id={MESSAGE_LIST_ID}
       role="listbox"
       aria-label="Messages"
       aria-activedescendant={
@@ -107,8 +121,8 @@ export function MessageList({
       }
       tabIndex={0}
       className={cn(
-        "relative min-h-0 flex-1 overflow-y-auto outline-none",
-        // A selected row already shows where the arrow keys start.
+        "group/list relative min-h-0 flex-1 overflow-y-auto outline-none",
+        // A selected row shows the focus with a stronger color.
         selectedId === null &&
           "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
       )}
@@ -119,12 +133,13 @@ export function MessageList({
             key={message.id}
             message={message}
             top={(first + offset) * rowHeight}
-            height={rowHeight}
+            height={rowHeight - ROW_GAP}
             selected={message.id === selectedId}
             position={first + offset + 1}
             total={messages.length}
             onSelect={select}
             onShowMenu={onShowMenu}
+            run={run}
             onSwipe={onSwipe}
             showMailbox={showMailbox}
           />
@@ -147,6 +162,7 @@ interface MessageRowProps {
   total: number;
   onSelect: (id: number) => void;
   onShowMenu: (message: MessageSummary) => void;
+  run: RunAction;
   onSwipe: (row: HTMLElement | null) => void;
   showMailbox: boolean;
 }
@@ -161,6 +177,7 @@ function MessageRow({
   total,
   onSelect,
   onShowMenu,
+  run,
   onSwipe,
   showMailbox,
 }: MessageRowProps) {
@@ -182,7 +199,7 @@ function MessageRow({
 
   function toggleRead() {
     hideActions(row.current);
-    void setRead(message.id, !message.isRead);
+    run(() => setRead(message.id, !message.isRead));
   }
 
   return (
@@ -200,22 +217,25 @@ function MessageRow({
       onWheel={onWheel}
       style={{ top, height }}
       className={cn(
-        "absolute inset-x-0 flex cursor-default snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-smooth border-b text-xs text-muted-foreground motion-reduce:scroll-auto [&::-webkit-scrollbar]:hidden",
-        selected ? "bg-accent" : "hover:bg-accent/50",
+        "absolute inset-x-2 flex cursor-default snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-smooth rounded-lg text-xs text-muted-foreground motion-reduce:scroll-auto [&::-webkit-scrollbar]:hidden",
+        selected
+          ? "bg-primary/10 group-focus-visible/list:bg-primary/18 dark:bg-primary/15 dark:group-focus-visible/list:bg-primary/25"
+          : "hover:bg-accent/60",
       )}
     >
       <div
         {...drag.handlers}
         onClick={open}
-        className="flex w-full shrink-0 snap-start flex-col justify-center gap-0.5 px-4"
+        className="flex w-full shrink-0 snap-start flex-col justify-center gap-0.5 pr-3 pl-5"
       >
-        <div className="flex items-baseline justify-between gap-2">
+        <div className="relative flex items-baseline justify-between gap-2">
           {!message.isRead && (
-            <span className="size-2 shrink-0 self-center rounded-full bg-blue-500">
+            <span className="absolute inset-y-0 -left-3.5 my-auto size-1.5 rounded-full bg-primary">
               <span className="sr-only">Unread</span>
             </span>
           )}
           <span
+            dir="auto"
             className={cn(
               "mr-auto truncate text-sm text-foreground",
               !message.isRead && "font-semibold",
@@ -227,14 +247,19 @@ function MessageRow({
             {formatShortTime(message.receivedAt)}
           </time>
         </div>
-        <span className="truncate text-foreground/80">
-          {message.sender || "(no sender)"}
-        </span>
         <div className="flex justify-between gap-2">
-          <span className="truncate">To {message.recipients.join(", ")}</span>
+          <span dir="auto" className="truncate">
+            {showMailbox
+              ? `To ${message.recipients.join(", ")}`
+              : message.sender || "(no sender)"}
+          </span>
           {showMailbox && (
-            <span className="max-w-[45%] shrink-0 truncate">
-              {message.mailbox}
+            <span className="flex max-w-[45%] shrink-0 items-center gap-1.5">
+              <ProjectMark
+                mailboxId={message.mailboxId}
+                name={message.mailbox}
+              />
+              <span className="truncate">{message.mailbox}</span>
             </span>
           )}
         </div>
@@ -257,7 +282,7 @@ function MessageRow({
           type="button"
           tabIndex={-1}
           className="bg-red-600/10 text-red-700 hover:bg-red-600/20 dark:bg-red-400/15 dark:text-red-400 dark:hover:bg-red-400/25"
-          onClick={() => void deleteMessage(message.id)}
+          onClick={() => run(() => deleteMessage(message.id))}
         >
           <Trash2 />
           Delete

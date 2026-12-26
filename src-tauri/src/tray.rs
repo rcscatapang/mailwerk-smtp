@@ -4,6 +4,7 @@ use std::sync::{Mutex, PoisonError};
 
 use tauri::{
     async_runtime::spawn_blocking,
+    image::Image,
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::TrayIconBuilder,
     AppHandle, Manager, Wry,
@@ -46,7 +47,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
 
     TrayIconBuilder::with_id("main-tray")
         // A template icon is drawn in one color to match the menubar theme.
-        .icon_templated(app.default_window_icon().expect("bundled icon").clone())
+        .icon_templated(Image::from_bytes(include_bytes!("../icons/tray@2x.png"))?)
         .tooltip("Mailwerk")
         .menu(&menu)
         .on_menu_event(|app, event| match event.id.as_ref() {

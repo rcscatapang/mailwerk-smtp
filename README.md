@@ -1,4 +1,9 @@
-# Mailwerk
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="src/assets/mailwerk-lockup-dark.svg">
+    <img src="src/assets/mailwerk-lockup-light.svg" alt="Mailwerk" width="281">
+  </picture>
+</h1>
 
 A macOS menubar app that catches email from local development. Your app sends to a local SMTP server, and Mailwerk shows the message instead of delivering it.
 
@@ -25,7 +30,7 @@ A macOS menubar app that catches email from local development. Your app sends to
 - A menubar menu with the server state and the unread count. Mailwerk keeps catching mail with its window closed, and its Dock icon shows only while a window is open.
 - A Settings page for the port, notifications, storage, and launching at login. A login launch opens no window.
 - Light and dark mode. Mailwerk follows macOS unless you choose one in Settings.
-- Small, normal, or large text in the app. Email previews keep their own size.
+- Small, normal, or large text in the app, in the system, rounded, or mono font of macOS. Email previews keep their own size and fonts.
 
 To connect a project, open Settings and choose its stack under "Connect a project". Mailwerk shows the settings to paste, with your port and project name, and can send a test email. The empty window shows the same steps. These stacks are listed:
 

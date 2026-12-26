@@ -9,7 +9,7 @@ export function SourceText({ label, text }: { label: string; text: string }) {
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <CopyButton text={text} className="absolute top-2 right-4" />
+      <CopyButton text={text} className="absolute top-2 right-6" />
       <pre
         tabIndex={0}
         aria-label={label}
@@ -18,7 +18,7 @@ export function SourceText({ label, text }: { label: string; text: string }) {
         {shown}
       </pre>
       {shown.length < text.length && (
-        <p className="border-t px-4 py-2 text-xs text-muted-foreground">
+        <p className="px-4 py-2 text-xs text-muted-foreground">
           Only the first {MAX_SHOWN.toLocaleString()} of{" "}
           {text.length.toLocaleString()} characters are shown. Copy to get all
           of them.
