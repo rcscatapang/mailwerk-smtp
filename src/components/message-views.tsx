@@ -167,6 +167,7 @@ function Preview({ id, device }: { id: number; device: Device }) {
         src={`preview://localhost/${id}/`}
         className={cn(
           "h-full bg-white [color-scheme:light]",
+          // Pixels, because the email must not follow the app's text size.
           device === "mobile" ? "w-[375px] ring-1 ring-border" : "w-full",
         )}
       />

@@ -8,7 +8,7 @@ use std::{
 use chrono::{SecondsFormat, Utc};
 use rusqlite::{
     params,
-    types::{FromSql, ToSql},
+    types::{Assign, FromSql, FromSqlError, FromSqlResult, ToSql, ValueRef},
     Connection, OptionalExtension, Row,
 };
 use serde::{Deserialize, Serialize};
@@ -108,6 +108,39 @@ pub struct Settings {
     pub message_limit: u32,
     /// Whether new mail shows a notification.
     pub notifications: bool,
+    pub appearance: Appearance,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Appearance {
+    /// Follows macOS.
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
+impl ToSql for Appearance {
+    fn to_sql(&self, value: Assign) -> rusqlite::Result<()> {
+        let name = match self {
+            Self::System => "system",
+            Self::Light => "light",
+            Self::Dark => "dark",
+        };
+        name.to_sql(value)
+    }
+}
+
+impl FromSql for Appearance {
+    fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
+        match value.as_str()? {
+            "system" => Ok(Self::System),
+            "light" => Ok(Self::Light),
+            "dark" => Ok(Self::Dark),
+            _ => Err(FromSqlError::InvalidType),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -451,6 +484,7 @@ impl Store {
             remote_content: setting(&conn, "remote_content")?.unwrap_or(true),
             message_limit: message_limit(&conn)?,
             notifications: setting(&conn, "notifications")?.unwrap_or(true),
+            appearance: setting(&conn, "appearance")?.unwrap_or_default(),
         })
     }
 
@@ -462,6 +496,7 @@ impl Store {
         save_setting(&tx, "remote_content", settings.remote_content)?;
         save_setting(&tx, "message_limit", settings.message_limit)?;
         save_setting(&tx, "notifications", settings.notifications)?;
+        save_setting(&tx, "appearance", settings.appearance)?;
         let mailbox_ids: Vec<i64> = tx
             .prepare("SELECT id FROM mailboxes")?
             .query_map([], |row| row.get(0))?

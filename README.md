@@ -21,7 +21,9 @@ A macOS menubar app that catches email from local development. Your app sends to
 - Attachments can be saved, and any message can be saved as an `.eml` file.
 - Messages are kept after a restart.
 - A menubar menu with the server state and the unread count. Mailwerk keeps catching mail with its window closed, and its Dock icon shows only while a window is open.
-- A Settings window for the port and for launching at login. A login launch opens no window.
+- A Settings page for the port, notifications, storage, and launching at login. A login launch opens no window.
+- Light and dark mode. Mailwerk follows macOS unless you choose one in Settings.
+- Small, normal, or large text in the app. Email previews keep their own size.
 
 To connect a Laravel project, set these lines in its `.env`. The empty window and Settings show them with your port and project name, and can send a test email:
 

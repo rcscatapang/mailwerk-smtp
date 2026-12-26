@@ -17,8 +17,8 @@ use tokio::{
 };
 
 use super::{
-    smtp::MAX_MESSAGE_SIZE, Attachment, CheckedLink, Core, CoreError, EventSink, LinkResult,
-    Message, MessageSummary, Place, Resource, ServerState, Settings,
+    smtp::MAX_MESSAGE_SIZE, Appearance, Attachment, CheckedLink, Core, CoreError, EventSink,
+    LinkResult, Message, MessageSummary, Place, Resource, ServerState, Settings,
 };
 
 const REPLY_TIMEOUT: Duration = Duration::from_secs(5);
@@ -727,6 +727,7 @@ async fn preview_policy_follows_the_remote_content_setting() {
 
     let settings = Settings {
         remote_content: false,
+        appearance: Appearance::Light,
         ..harness.core.settings().unwrap()
     };
     harness.core.update_settings(&settings).unwrap();

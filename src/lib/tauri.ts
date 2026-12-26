@@ -6,6 +6,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
+/** `system` follows macOS. */
+export type Appearance = "system" | "light" | "dark";
+
 export interface Settings {
   /** Whether previews load images and fonts from the network. */
   remoteContent: boolean;
@@ -13,14 +16,18 @@ export interface Settings {
   messageLimit: number;
   /** Whether new mail shows a notification. */
   notifications: boolean;
+  appearance: Appearance;
 }
 
 export function getSettings(): Promise<Settings> {
   return invoke<Settings>("get_settings");
 }
 
-/** Asks the user first when a lower limit deletes messages. */
-export function updateSettings(settings: Settings): Promise<void> {
+/**
+ * Asks the user first when a lower limit deletes messages. Resolves to `false`
+ * if the user cancels.
+ */
+export function updateSettings(settings: Settings): Promise<boolean> {
   return invoke("update_settings", { settings });
 }
 
@@ -45,8 +52,9 @@ export function setLaunchAtLogin(enabled: boolean): Promise<boolean> {
   return invoke<boolean>("set_launch_at_login", { enabled });
 }
 
-export function openSettings(): Promise<void> {
-  return invoke("open_settings");
+/** The user chose Settings in a menu. */
+export function onShowSettings(handler: () => void): Promise<UnlistenFn> {
+  return listen("show-settings", handler);
 }
 
 /** The name of the mailbox for mail sent without a username. */

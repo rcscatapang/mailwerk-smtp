@@ -34,7 +34,7 @@ pub use links::{CheckedLink, Link, LinkResult};
 pub use mime::{Attachment, Header};
 pub use preview::{Resource, SCHEME as PREVIEW_SCHEME};
 use store::Store;
-pub use store::{Mailbox, Message, MessageSummary, Place, Settings};
+pub use store::{Appearance, Mailbox, Message, MessageSummary, Place, Settings};
 
 pub const DEFAULT_PORT: u16 = 2525;
 

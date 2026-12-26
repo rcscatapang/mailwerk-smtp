@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { PortForm } from "@/components/port-form";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,7 @@ export function ServerStatus() {
 
 /** What went wrong and how to fix it, for a server that is not listening. */
 export function ServerProblem() {
+  const portId = useId();
   const queryClient = useQueryClient();
   const state = useServerState();
 
@@ -47,7 +49,12 @@ export function ServerProblem() {
         >
           Try again
         </Button>
-        <PortForm port={state.port} />
+        <div className="flex items-start gap-2">
+          <label htmlFor={portId} className="text-sm leading-7">
+            Port
+          </label>
+          <PortForm id={portId} port={state.port} />
+        </div>
       </div>
       {retry.isError && (
         <p role="alert" className="text-sm text-destructive">

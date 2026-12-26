@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCheck, Ellipsis, Settings } from "lucide-react";
 import { ConnectProject } from "@/components/connect-project";
@@ -8,11 +14,13 @@ import { MessagePane } from "@/components/message-pane";
 import { PaneDivider } from "@/components/pane-divider";
 import { SearchField } from "@/components/search-field";
 import { ServerProblem, ServerStatus } from "@/components/server-status";
+import { SettingsPage } from "@/components/settings-page";
 import { Button } from "@/components/ui/button";
 import { useStoredState } from "@/hooks/use-stored-state";
 import { useTauriEvent } from "@/hooks/use-tauri-event";
 import { showMailboxMenu } from "@/lib/mailbox-menu";
 import { showMessageMenu } from "@/lib/message-menu";
+import { isTextSize, ROOT_FONT_SIZES, type TextSize } from "@/lib/text-size";
 import {
   deleteMessage,
   listMailboxes,
@@ -22,7 +30,7 @@ import {
   onMessagesChanged,
   onMessageStored,
   onShowMail,
-  openSettings,
+  onShowSettings,
   saveMessage,
   setRead,
 } from "@/lib/tauri";
@@ -60,10 +68,22 @@ export function MailWindow() {
     null,
     isMailboxId,
   );
+  const [textSize, setTextSize] = useStoredState<TextSize>(
+    "text-size",
+    "normal",
+    isTextSize,
+  );
+  const rootFontSize = ROOT_FONT_SIZES[textSize];
   const [search, setSearch] = useState("");
   /** A new key empties the search field. */
   const [searchKey, setSearchKey] = useState(0);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [showSettings, setShowSettings] = useState(false);
+
+  // The email preview is a separate document, so it keeps its own size.
+  useLayoutEffect(() => {
+    document.documentElement.style.fontSize = `${rootFontSize}px`;
+  }, [rootFontSize]);
 
   const mailboxes = useQuery({
     queryKey: ["mailboxes"],
@@ -96,9 +116,13 @@ export function MailWindow() {
           setSelectedId(messageId);
           setSearch("");
           setSearchKey((key) => key + 1);
+          setShowSettings(false);
         }),
       [setMailboxId],
     ),
+  );
+  useTauriEvent(
+    useCallback(() => onShowSettings(() => setShowSettings(true)), []),
   );
 
   useEffect(() => {
@@ -111,6 +135,8 @@ export function MailWindow() {
   }, [selectedId]);
 
   useEffect(() => {
+    // The list is not on screen, so its keys must not delete or open mail.
+    if (showSettings) return;
     function onKeyDown(event: KeyboardEvent) {
       if (handlesKeys(event.target)) return;
       // Holding the key down must not empty the mailbox.
@@ -131,7 +157,7 @@ export function MailWindow() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [messages.data, selectedId]);
+  }, [messages.data, selectedId, showSettings]);
 
   // When the open message is removed, open the one below it, or the one above
   // if it was the last.
@@ -160,6 +186,17 @@ export function MailWindow() {
   function selectMailbox(id: number | null) {
     setMailboxId(id);
     setSelectedId(null);
+  }
+
+  if (showSettings) {
+    return (
+      <SettingsPage
+        sidebarWidth={mailboxesWidth}
+        textSize={textSize}
+        onTextSizeChange={setTextSize}
+        onClose={() => setShowSettings(false)}
+      />
+    );
   }
 
   const error = mailboxes.error ?? messages.error ?? saveFromMenu.error;
@@ -191,7 +228,7 @@ export function MailWindow() {
               className="ml-auto"
               aria-label="Settings"
               title="Settings (⌘,)"
-              onClick={() => void openSettings()}
+              onClick={() => setShowSettings(true)}
             >
               <Settings aria-hidden />
             </Button>
@@ -239,7 +276,11 @@ export function MailWindow() {
                   )}
                 </div>
                 <div className="flex h-10 flex-col justify-center border-b px-4">
-                  <SearchField key={searchKey} onSearch={setSearch} />
+                  <SearchField
+                    key={searchKey}
+                    initial={search}
+                    onSearch={setSearch}
+                  />
                 </div>
               </header>
               {mailbox?.name === NO_PROJECT && (
@@ -270,6 +311,7 @@ export function MailWindow() {
                     void showMessageMenu(message, saveFromMenu.mutate)
                   }
                   showMailbox={mailboxId === null}
+                  rootFontSize={rootFontSize}
                 />
               )}
             </section>

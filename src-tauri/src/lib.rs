@@ -6,7 +6,7 @@
 //     keeps running.
 //   - The tray menu is the only way to fully quit: "Quit" calls `app.exit(0)`.
 //   - "Open" re-shows and focuses the hidden window.
-//   - The Dock icon shows only while a window is open.
+//   - The Dock icon shows only while the window is open.
 //   - The login item starts the app with no window.
 //   - As a safety net, `RunEvent::ExitRequested` without an exit code (e.g. the
 //     last window being destroyed) is vetoed so the process never dies silently;
@@ -25,14 +25,14 @@ use serde::Serialize;
 use tauri::{
     ipc::Response,
     menu::{Menu, MenuItem, PredefinedMenuItem},
-    ActivationPolicy, AppHandle, Emitter, Manager, RunEvent, State, WebviewWindow, Wry,
+    ActivationPolicy, AppHandle, Emitter, Manager, RunEvent, State, Theme, WebviewWindow, Wry,
 };
 use tauri_plugin_autostart::ManagerExt;
 use tokio::sync::mpsc::UnboundedSender;
 
 use app_core::{
-    CheckedLink, Core, EventSink, Mailbox, Message, MessageSummary, ServerState, Settings,
-    DEFAULT_PORT,
+    Appearance, CheckedLink, Core, EventSink, Mailbox, Message, MessageSummary, ServerState,
+    Settings, DEFAULT_PORT,
 };
 
 const MESSAGE_STORED_EVENT: &str = "message-stored";
@@ -46,7 +46,7 @@ const MESSAGE_GONE: &str = "This message was deleted.";
 
 const HIDDEN_ARG: &str = "--hidden";
 
-/// Forwards core events to the windows, the menubar, and the notifications.
+/// Forwards core events to the window, the menubar, and the notifications.
 struct AppEvents {
     app: AppHandle,
     arrivals: UnboundedSender<MessageSummary>,
@@ -80,7 +80,18 @@ impl EventSink for AppEvents {
 
     fn settings_changed(&self, settings: &Settings) {
         self.emit(SETTINGS_EVENT, settings);
+        apply_appearance(&self.app, settings.appearance);
     }
+}
+
+/// Themes the title bar and dialogs, and what `prefers-color-scheme` matches in
+/// the UI.
+fn apply_appearance(app: &AppHandle, appearance: Appearance) {
+    app.set_theme(match appearance {
+        Appearance::System => None,
+        Appearance::Light => Some(Theme::Light),
+        Appearance::Dark => Some(Theme::Dark),
+    });
 }
 
 #[tauri::command]
@@ -221,14 +232,14 @@ fn get_settings(core: State<Core>) -> Result<Settings, String> {
     core.settings().map_err(|e| e.to_string())
 }
 
-/// Asks first when a lower message limit deletes mail, and changes nothing if
-/// the user cancels.
+/// Asks first when a lower message limit deletes mail. Changes nothing and
+/// returns `false` if the user cancels.
 #[tauri::command]
 async fn update_settings(
     window: WebviewWindow,
     core: State<'_, Core>,
     settings: Settings,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     let limit = settings.message_limit;
     let deleted = core.count_over_limit(limit).map_err(|e| e.to_string())?;
     if limit > 0 && deleted > 0 {
@@ -239,10 +250,11 @@ async fn update_settings(
             dialogs::count_messages(deleted)
         );
         if !dialogs::confirm_deletion(&window, &question, &detail, "Delete Messages") {
-            return Ok(());
+            return Ok(false);
         }
     }
-    core.update_settings(&settings).map_err(|e| e.to_string())
+    core.update_settings(&settings).map_err(|e| e.to_string())?;
+    Ok(true)
 }
 
 /// macOS keeps the login item, so its state is always read from there.
@@ -263,11 +275,6 @@ fn set_launch_at_login(app: AppHandle, enabled: bool) -> Result<bool, String> {
         result.map_err(|e| e.to_string())?;
     }
     get_launch_at_login(app)
-}
-
-#[tauri::command]
-async fn open_settings(app: AppHandle) {
-    windows::show_settings(&app);
 }
 
 /// The standard Mac menu with Settings added to the app's own submenu.
@@ -298,7 +305,6 @@ pub fn run() {
             update_settings,
             get_launch_at_login,
             set_launch_at_login,
-            open_settings,
             list_mailboxes,
             list_messages,
             open_message,
@@ -331,6 +337,7 @@ pub fn run() {
                 DEFAULT_PORT,
                 Arc::new(events),
             ))?;
+            apply_appearance(app.handle(), core.settings()?.appearance);
             app.manage(core);
 
             tray::create(app.handle())?;

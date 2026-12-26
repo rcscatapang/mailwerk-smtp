@@ -5,14 +5,16 @@ import { Input } from "@/components/ui/input";
 /** Long enough that typing a word runs one search, not one per letter. */
 const TYPING_PAUSE_MS = 150;
 
-/** Focused by Cmd+F. Escape clears it. */
-export function SearchField({
-  onSearch,
-}: {
+interface SearchFieldProps {
+  /** The text it starts with. */
+  initial: string;
   onSearch: (text: string) => void;
-}) {
+}
+
+/** Focused by Cmd+F. Escape clears it. */
+export function SearchField({ initial, onSearch }: SearchFieldProps) {
   const input = useRef<HTMLInputElement>(null);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initial);
 
   useEffect(() => {
     const timer = setTimeout(() => onSearch(text.trim()), TYPING_PAUSE_MS);
