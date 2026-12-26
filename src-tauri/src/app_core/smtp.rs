@@ -93,10 +93,29 @@ impl Session {
                 Ok(request) => self.handle(request).await?,
                 Err(ParseError::UnknownCommand) => self.reply("500 Unknown command").await?,
                 Err(ParseError::InvalidSenderAddress | ParseError::InvalidRecipientAddress) => {
-                    self.reply("553 Invalid address").await?
+                    self.handle_unusual_address(&line).await?
                 }
                 Err(_) => self.reply("501 Syntax error").await?,
             }
+        }
+    }
+
+    /// The parser refuses an address such as `root` or `app@[127.0.0.1]`, so it
+    /// reads the command with another address in its place.
+    async fn handle_unusual_address(&mut self, line: &[u8]) -> io::Result<()> {
+        let Some((address, line)) = replace_address(line) else {
+            return self.reply("553 Invalid address").await;
+        };
+        match Request::parse(&mut line.as_bytes().iter()) {
+            Ok(Request::Mail { mut from }) => {
+                from.address = address.into();
+                self.handle(Request::Mail { from }).await
+            }
+            Ok(Request::Rcpt { mut to }) => {
+                to.address = address.into();
+                self.handle(Request::Rcpt { to }).await
+            }
+            _ => self.reply("501 Syntax error").await,
         }
     }
 
@@ -270,6 +289,20 @@ impl Session {
             .write_all(format!("{text}\r\n").as_bytes())
             .await
     }
+}
+
+/// The address of a MAIL or RCPT command, and the command with a plain address
+/// instead. `None` for a blank address.
+fn replace_address(line: &[u8]) -> Option<(String, String)> {
+    let line = String::from_utf8_lossy(line);
+    let (command, rest) = line.split_once('<')?;
+    let (address, parameters) = rest.split_once('>')?;
+    let address = address.trim();
+    if address.is_empty() {
+        return None;
+    }
+    let line = format!("{command}<a@example.com>{parameters}");
+    Some((address.to_owned(), line))
 }
 
 fn decode(response: &str) -> Option<String> {

@@ -503,6 +503,26 @@ async fn keeps_malformed_mail() {
 }
 
 #[tokio::test]
+async fn keeps_addresses_without_a_domain() {
+    let harness = Harness::start().await;
+    let mut client = Client::connect(harness.port).await;
+
+    client.expect("MAIL FROM:<root> SIZE=100", "250").await;
+    client.expect("RCPT TO:<app@[127.0.0.1]>", "250").await;
+    client.expect("RCPT TO:<ops>", "250").await;
+    client.expect("DATA", "354").await;
+    client.expect(&format!("{HELLO}."), "250").await;
+
+    let message = harness.newest();
+    assert_eq!(message.envelope_from, "root");
+    assert_eq!(message.summary.recipients, ["app@[127.0.0.1]", "ops"]);
+
+    let too_large = MAX_MESSAGE_SIZE + 1;
+    let command = format!("MAIL FROM:<root> SIZE={too_large}");
+    client.expect(&command, "552").await;
+}
+
+#[tokio::test]
 async fn reset_clears_the_current_message_and_keeps_the_login() {
     let harness = Harness::start().await;
     let mut client = Client::connect(harness.port).await;
