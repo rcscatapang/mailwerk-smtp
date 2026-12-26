@@ -176,7 +176,11 @@ async fn check_links(core: State<'_, Core>, id: i64) -> Result<Vec<CheckedLink>,
 }
 
 #[tauri::command]
-async fn save_message(window: WebviewWindow, core: State<'_, Core>, id: i64) -> Result<(), String> {
+async fn save_message(
+    window: WebviewWindow,
+    core: State<'_, Core>,
+    id: i64,
+) -> Result<bool, String> {
     let file = core.message_file(id).map_err(|e| e.to_string())?;
     dialogs::save(&window, &file.ok_or(MESSAGE_GONE)?)
 }
@@ -187,7 +191,7 @@ async fn save_attachment(
     core: State<'_, Core>,
     message_id: i64,
     part: u32,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     let file = core
         .attachment(message_id, part)
         .map_err(|e| e.to_string())?;

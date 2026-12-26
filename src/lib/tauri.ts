@@ -137,13 +137,19 @@ export function checkLinks(
   return invoke("check_links", { id });
 }
 
-/** Asks where to save the message as an `.eml` file. */
-export function saveMessage(id: number): Promise<void> {
+/**
+ * Asks where to save the message as an `.eml` file. Resolves to `false` if the
+ * user cancels.
+ */
+export function saveMessage(id: number): Promise<boolean> {
   return invoke("save_message", { id });
 }
 
-/** Asks where to save the attachment. */
-export function saveAttachment(messageId: number, part: number): Promise<void> {
+/** Asks where to save the attachment. Resolves to `false` if the user cancels. */
+export function saveAttachment(
+  messageId: number,
+  part: number,
+): Promise<boolean> {
   return invoke("save_attachment", { messageId, part });
 }
 

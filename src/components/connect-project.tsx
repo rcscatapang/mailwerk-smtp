@@ -1,8 +1,10 @@
 import { useId, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
+import { CheckSwap } from "@/components/check-swap";
 import { CopyButton } from "@/components/copy-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useJustDone } from "@/hooks/use-just-done";
 import { useServerState } from "@/hooks/use-server-state";
 import { envLines } from "@/lib/env-lines";
 import { sendTestEmail } from "@/lib/tauri";
@@ -13,6 +15,7 @@ export function ConnectProject() {
   const server = useServerState();
   const [project, setProject] = useState("");
   const test = useMutation({ mutationFn: sendTestEmail });
+  const justSent = useJustDone(test.isSuccess, test.submittedAt);
   if (!server) return null;
 
   const lines = envLines(project, server.port);
@@ -51,7 +54,7 @@ export function ConnectProject() {
           disabled={server.status !== "listening" || test.isPending}
           onClick={() => test.mutate()}
         >
-          Send test email
+          <CheckSwap done={justSent}>Send test email</CheckSwap>
         </Button>
         {test.isSuccess && (
           <p role="status" className="text-muted-foreground">

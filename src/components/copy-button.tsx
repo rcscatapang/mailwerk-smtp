@@ -1,8 +1,8 @@
-import { useEffect } from "react";
 import { useMutation } from "@tanstack/react-query";
+import { Copy } from "lucide-react";
+import { CheckSwap } from "@/components/check-swap";
 import { Button } from "@/components/ui/button";
-
-const CONFIRMATION_MS = 1500;
+import { useJustDone } from "@/hooks/use-just-done";
 
 export function CopyButton({
   text,
@@ -14,22 +14,18 @@ export function CopyButton({
   const copy = useMutation({
     mutationFn: () => navigator.clipboard.writeText(text),
   });
-  const { isIdle, reset } = copy;
-
-  useEffect(() => {
-    if (isIdle) return;
-    const timer = setTimeout(reset, CONFIRMATION_MS);
-    return () => clearTimeout(timer);
-  }, [isIdle, reset]);
+  const copied = useJustDone(copy.isSuccess, copy.submittedAt);
 
   return (
     <Button
       variant="outline"
       className={className}
-      aria-live="polite"
       onClick={() => copy.mutate()}
     >
-      {copy.isSuccess ? "Copied" : copy.isError ? "Copy failed" : "Copy"}
+      <CheckSwap done={copied}>
+        <Copy aria-hidden />
+      </CheckSwap>
+      {copy.isError ? "Copy failed" : "Copy"}
     </Button>
   );
 }

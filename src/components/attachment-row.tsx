@@ -1,6 +1,8 @@
 import { useMutation } from "@tanstack/react-query";
 import { Paperclip } from "lucide-react";
+import { CheckSwap } from "@/components/check-swap";
 import { Button } from "@/components/ui/button";
+import { useJustDone } from "@/hooks/use-just-done";
 import { formatSize } from "@/lib/format";
 import { saveAttachment, type Message } from "@/lib/tauri";
 
@@ -9,6 +11,7 @@ export function AttachmentRow({ message }: { message: Message }) {
   const save = useMutation({
     mutationFn: (part: number) => saveAttachment(message.id, part),
   });
+  const justSaved = useJustDone(save.data === true, save.submittedAt);
   if (message.attachments.length === 0) return null;
 
   return (
@@ -23,7 +26,9 @@ export function AttachmentRow({ message }: { message: Message }) {
               disabled={save.isPending}
               onClick={() => save.mutate(part)}
             >
-              <Paperclip aria-hidden />
+              <CheckSwap done={justSaved && save.variables === part}>
+                <Paperclip aria-hidden />
+              </CheckSwap>
               <span className="min-w-0 truncate">{name}</span>
               <span className="max-w-32 shrink-0 truncate font-normal text-muted-foreground">
                 {contentType}

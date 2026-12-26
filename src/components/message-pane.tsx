@@ -2,8 +2,10 @@ import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Download, Info, Trash2 } from "lucide-react";
 import { AttachmentRow } from "@/components/attachment-row";
+import { CheckSwap } from "@/components/check-swap";
 import { MessageViews } from "@/components/message-views";
 import { Button } from "@/components/ui/button";
+import { useJustDone } from "@/hooks/use-just-done";
 import { formatFullTime, formatSize, subjectText } from "@/lib/format";
 import { openMessage, saveMessage, type Message } from "@/lib/tauri";
 
@@ -52,6 +54,10 @@ interface MessageHeaderProps {
 function MessageHeader({ message, onDelete }: MessageHeaderProps) {
   const [showDetails, setShowDetails] = useState(false);
   const save = useMutation({ mutationFn: saveMessage });
+  const justSaved = useJustDone(
+    save.data === true && save.variables === message.id,
+    save.submittedAt,
+  );
 
   return (
     <header>
@@ -89,7 +95,9 @@ function MessageHeader({ message, onDelete }: MessageHeaderProps) {
           disabled={save.isPending}
           onClick={() => save.mutate(message.id)}
         >
-          <Download aria-hidden />
+          <CheckSwap done={justSaved}>
+            <Download aria-hidden />
+          </CheckSwap>
         </Button>
         <Button
           variant="ghost"

@@ -23,9 +23,9 @@ pub fn confirm_deletion(
         .blocking_show()
 }
 
-/// Asks where to save `file` and writes it there. Does nothing if the user
+/// Asks where to save `file` and writes it there. Returns `false` if the user
 /// cancels.
-pub fn save(window: &WebviewWindow, file: &File) -> Result<(), String> {
+pub fn save(window: &WebviewWindow, file: &File) -> Result<bool, String> {
     let chosen = window
         .dialog()
         .file()
@@ -33,11 +33,12 @@ pub fn save(window: &WebviewWindow, file: &File) -> Result<(), String> {
         .set_file_name(&file.name)
         .blocking_save_file();
     let Some(chosen) = chosen else {
-        return Ok(());
+        return Ok(false);
     };
     let path = chosen.into_path().map_err(|e| e.to_string())?;
     std::fs::write(&path, &file.bytes)
-        .map_err(|error| format!("Could not save {}: {error}", path.display()))
+        .map_err(|error| format!("Could not save {}: {error}", path.display()))?;
+    Ok(true)
 }
 
 pub fn count_messages(count: u32) -> String {
