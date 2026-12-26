@@ -27,7 +27,16 @@ A macOS menubar app that catches email from local development. Your app sends to
 - Light and dark mode. Mailwerk follows macOS unless you choose one in Settings.
 - Small, normal, or large text in the app. Email previews keep their own size.
 
-To connect a Laravel project, set these lines in its `.env`. The empty window and Settings show them with your port and project name, and can send a test email:
+To connect a project, open Settings and choose its stack under "Connect a project". Mailwerk shows the settings to paste, with your port and project name, and can send a test email. The empty window shows the same steps. These stacks are listed:
+
+- PHP: Laravel, Symfony, WordPress, PHPMailer
+- JavaScript: Nodemailer, which also covers Next.js and NestJS
+- Python: Django, Flask, FastAPI, smtplib
+- Ruby on Rails, Spring Boot, .NET, Phoenix
+- Go: Laravel Go, net/smtp
+- Rust: Laravel Rust, lettre
+
+Any other app that sends over SMTP can use host `127.0.0.1`, port `2525`, the project name as the username, and any password. Leave TLS off. For Laravel PHP, that is:
 
 ```sh
 MAIL_MAILER=smtp
