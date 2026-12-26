@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
+import { CircleCheck } from "lucide-react";
+import { CheckSwap } from "@/components/check-swap";
 import { CopyBlock } from "@/components/copy-block";
 import { Button } from "@/components/ui/button";
 import { useAgentAccessChange } from "@/hooks/use-agent-access";
+import { useJustDone } from "@/hooks/use-just-done";
 import { useServerState } from "@/hooks/use-server-state";
 import {
   agentAddress,
@@ -56,6 +59,7 @@ function SetupStep({ label, children }: { label: string; children: ReactNode }) 
 
 function ReplaceToken() {
   const replace = useAgentAccessChange(replaceAgentToken);
+  const justReplaced = useJustDone(replace.isSuccess, replace.submittedAt);
 
   return (
     <div className="space-y-1.5">
@@ -68,12 +72,23 @@ function ReplaceToken() {
         disabled={replace.isPending}
         onClick={() => replace.mutate()}
       >
-        Replace token
+        <CheckSwap done={justReplaced}>Replace token</CheckSwap>
       </Button>
       {replace.isSuccess && (
-        <p role="status" className="text-muted-foreground">
-          Replaced. Connect your agents again with the commands above.
-        </p>
+        <div
+          role="status"
+          className="mt-3 flex gap-2.5 rounded-lg border border-green-700/40 bg-green-700/5 p-4 dark:border-green-400/40 dark:bg-green-400/5"
+        >
+          <CircleCheck
+            aria-hidden
+            className="mt-0.5 size-4 shrink-0 text-green-700 dark:text-green-400"
+          />
+          <p>
+            <strong className="font-medium">Token replaced.</strong> The old one
+            no longer works. For Claude Code, run the remove command above, then
+            the connect command. Give other agents the new header.
+          </p>
+        </div>
       )}
       {replace.isError && (
         <p role="alert" className="text-destructive">
