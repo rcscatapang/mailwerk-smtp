@@ -22,7 +22,7 @@ use super::{
 const DEFAULT_MESSAGE_LIMIT: u32 = 500;
 
 /// The mailbox for mail sent without a username.
-const UNSORTED: &str = "Unsorted";
+const NO_PROJECT: &str = "No project";
 
 /// Append only. `schema_migrations` records which versions have run.
 const MIGRATIONS: &[&str] = &[
@@ -75,6 +75,12 @@ const MIGRATIONS: &[&str] = &[
     ",
     "
     ALTER TABLE mailboxes ADD COLUMN muted INTEGER NOT NULL DEFAULT 0;
+    ",
+    // The mailbox for mail without a username had this name before. Keeps it if
+    // a project already uses the new one.
+    "
+    UPDATE OR IGNORE mailboxes SET name = 'No project', name_key = 'no project'
+    WHERE name_key = 'unsorted';
     ",
 ];
 
@@ -574,7 +580,7 @@ fn mailbox_name(username: Option<&str>) -> &str {
     username
         .map(str::trim)
         .filter(|name| !name.is_empty())
-        .unwrap_or(UNSORTED)
+        .unwrap_or(NO_PROJECT)
 }
 
 /// Returns the mailbox's id and the spelling it was created with.

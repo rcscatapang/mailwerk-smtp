@@ -290,7 +290,7 @@ async fn mailbox_names_ignore_case_and_outer_spaces() {
 }
 
 #[tokio::test]
-async fn mail_without_a_username_goes_to_unsorted() {
+async fn mail_without_a_username_has_its_own_mailbox() {
     let harness = Harness::start().await;
 
     let mut client = Client::connect(harness.port).await;
@@ -300,7 +300,17 @@ async fn mail_without_a_username_goes_to_unsorted() {
     client.login("  ", "secret").await;
     client.send(&["a@example.test"], HELLO).await;
 
-    assert_eq!(harness.mailboxes(), ["Unsorted"; 2]);
+    assert_eq!(harness.mailboxes(), ["No project"; 2]);
+
+    // Mail stored when this mailbox had its old name.
+    let old_version = "
+        UPDATE mailboxes SET name = 'Unsorted', name_key = 'unsorted';
+        DELETE FROM schema_migrations WHERE version >= 6;";
+    harness.database().execute_batch(old_version).unwrap();
+    let harness = harness.restart().await;
+    let mut client = Client::connect(harness.port).await;
+    client.send(&["a@example.test"], HELLO).await;
+    assert_eq!(harness.mailboxes(), ["No project"; 3]);
 }
 
 #[tokio::test]

@@ -49,6 +49,9 @@ export function openSettings(): Promise<void> {
   return invoke("open_settings");
 }
 
+/** The name of the mailbox for mail sent without a username. */
+export const NO_PROJECT = "No project";
+
 export interface Mailbox {
   id: number;
   name: string;

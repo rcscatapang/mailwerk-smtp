@@ -18,6 +18,7 @@ import {
   listMessages,
   markAllRead,
   markRead,
+  NO_PROJECT,
   onMessagesChanged,
   onMessageStored,
   onShowMail,
@@ -234,6 +235,12 @@ export function MailWindow() {
                   <SearchField key={searchKey} onSearch={setSearch} />
                 </div>
               </header>
+              {mailbox?.name === NO_PROJECT && (
+                <p className="border-b px-4 py-2 text-xs text-muted-foreground">
+                  Sent without a username. Set MAIL_USERNAME in a project to
+                  give it its own mailbox.
+                </p>
+              )}
               {error && (
                 <p role="alert" className="p-4 text-sm text-destructive">
                   {String(error)}

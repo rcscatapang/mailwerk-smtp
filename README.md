@@ -7,7 +7,7 @@ A macOS menubar app that catches email from local development. Your app sends to
 ## What works now
 
 - An SMTP server on `127.0.0.1:2525`. It accepts any username and password. Messages can be up to 25 MB.
-- One mailbox per project. The SMTP username names it, ignoring case, and the first message creates it. Mail sent without a username goes to "Unsorted".
+- One mailbox per project. The SMTP username names it, ignoring case, and the first message creates it. Mail sent without a username goes to "No project".
 - One window with your mailboxes, the message list, and the open message. New mail appears at once, and the up and down arrows move through messages.
 - Unread counts for each mailbox. Opening a message marks it as read, and one button marks a whole mailbox.
 - Search by subject, sender, recipient, and body, in one mailbox or in all of them.

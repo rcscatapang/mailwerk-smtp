@@ -1,6 +1,6 @@
-import { BellOff, Inbox, Mails } from "lucide-react";
-import type { Mailbox } from "@/lib/tauri";
-import { cn } from "@/lib/utils";
+import { BellOff, Inbox, Mails, type LucideIcon } from "lucide-react";
+import { SidebarButton } from "@/components/sidebar-button";
+import { NO_PROJECT, type Mailbox } from "@/lib/tauri";
 
 interface MailboxListProps {
   mailboxes: Mailbox[];
@@ -17,59 +17,103 @@ export function MailboxList({
   onShowMenu,
 }: MailboxListProps) {
   const allUnread = mailboxes.reduce((sum, { unread }) => sum + unread, 0);
-  const rows = [
-    { id: null, name: "All mail", unread: allUnread, muted: false },
-    ...mailboxes,
-  ];
+  const noProject = mailboxes.find(({ name }) => name === NO_PROJECT);
+  const projects = mailboxes.filter((mailbox) => mailbox !== noProject);
+
+  const mailboxRow = (mailbox: Mailbox) => (
+    <MailboxRow
+      key={mailbox.id}
+      icon={Inbox}
+      name={mailbox.name}
+      unread={mailbox.unread}
+      muted={mailbox.muted}
+      selected={mailbox.id === selectedId}
+      onSelect={() => onSelect(mailbox.id)}
+      onShowMenu={() => onShowMenu(mailbox)}
+    />
+  );
 
   return (
-    <nav aria-label="Mailboxes" className="min-h-0 flex-1 overflow-y-auto p-2">
+    <nav
+      aria-label="Mailboxes"
+      className="min-h-0 flex-1 overflow-y-auto px-2 py-2.5"
+    >
       <ul className="space-y-0.5">
-        {rows.map((row) => {
-          const Icon = row.id === null ? Mails : Inbox;
-          const selected = row.id === selectedId;
-          return (
-            <li key={row.id}>
-              <button
-                type="button"
-                aria-current={selected || undefined}
-                onClick={() => onSelect(row.id)}
-                onContextMenu={(event) => {
-                  event.preventDefault();
-                  if (row.id !== null) onShowMenu(row);
-                }}
-                className={cn(
-                  "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
-                  selected && "bg-accent font-medium",
-                )}
-              >
-                <Icon
-                  aria-hidden
-                  className="size-4 shrink-0 text-muted-foreground"
-                />
-                <span className="truncate" title={row.name}>
-                  {row.name}
-                </span>
-                {row.muted && (
-                  <>
-                    <BellOff
-                      aria-hidden
-                      className="size-3 shrink-0 text-muted-foreground"
-                    />
-                    <span className="sr-only">Muted</span>
-                  </>
-                )}
-                {row.unread > 0 && (
-                  <span className="ml-auto text-xs text-muted-foreground tabular-nums">
-                    {row.unread.toLocaleString()}
-                    <span className="sr-only"> unread</span>
-                  </span>
-                )}
-              </button>
-            </li>
-          );
-        })}
+        <MailboxRow
+          icon={Mails}
+          name="All mail"
+          unread={allUnread}
+          selected={selectedId === null}
+          onSelect={() => onSelect(null)}
+        />
+        {noProject && mailboxRow(noProject)}
       </ul>
+      {projects.length > 0 && (
+        <>
+          <h2
+            id="projects-heading"
+            className="px-2 pt-4 pb-1 text-xs font-medium text-muted-foreground"
+          >
+            Projects
+          </h2>
+          <ul aria-labelledby="projects-heading" className="space-y-0.5">
+            {projects.map(mailboxRow)}
+          </ul>
+        </>
+      )}
     </nav>
+  );
+}
+
+interface MailboxRowProps {
+  icon: LucideIcon;
+  name: string;
+  unread: number;
+  muted?: boolean;
+  selected: boolean;
+  onSelect: () => void;
+  onShowMenu?: () => void;
+}
+
+function MailboxRow({
+  icon,
+  name,
+  unread,
+  muted = false,
+  selected,
+  onSelect,
+  onShowMenu,
+}: MailboxRowProps) {
+  return (
+    <li>
+      <SidebarButton
+        icon={icon}
+        selected={selected}
+        onClick={onSelect}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          onShowMenu?.();
+        }}
+      >
+        <span className="truncate" title={name}>
+          {name}
+        </span>
+        {muted && (
+          <>
+            <BellOff
+              aria-hidden
+              className="size-3 shrink-0 text-muted-foreground"
+            />
+            <span className="sr-only">Muted</span>
+          </>
+        )}
+        {unread > 0 && (
+          <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+            {unread.toLocaleString()}
+            <span className="sr-only"> unread</span>
+          </span>
+        )}
+      </SidebarButton>
+    </li>
   );
 }
