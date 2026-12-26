@@ -299,13 +299,17 @@ async fn mail_without_a_username_has_its_own_mailbox() {
     let harness = Harness::start().await;
 
     let mut client = Client::connect(harness.port).await;
+    client.login("NO PROJECT", "").await;
+    client.send(&["a@example.test"], HELLO).await;
+
+    let mut client = Client::connect(harness.port).await;
     client.send(&["a@example.test"], HELLO).await;
 
     let mut client = Client::connect(harness.port).await;
     client.login("  ", "secret").await;
     client.send(&["a@example.test"], HELLO).await;
 
-    assert_eq!(harness.mailboxes(), ["No project"; 2]);
+    assert_eq!(harness.mailboxes(), ["No project"; 3]);
 
     // Mail stored when this mailbox had its old name.
     let old_version = "
@@ -315,7 +319,7 @@ async fn mail_without_a_username_has_its_own_mailbox() {
     let harness = harness.restart().await;
     let mut client = Client::connect(harness.port).await;
     client.send(&["a@example.test"], HELLO).await;
-    assert_eq!(harness.mailboxes(), ["No project"; 3]);
+    assert_eq!(harness.mailboxes(), ["No project"; 4]);
 }
 
 #[tokio::test]
@@ -957,6 +961,38 @@ async fn a_deleted_mailbox_returns_with_new_mail() {
 
     harness.fill(&["shop"]).await;
     assert_eq!(harness.mailboxes(), ["shop", "blog"]);
+}
+
+#[tokio::test]
+async fn a_new_mailbox_never_gets_the_id_of_a_deleted_one() {
+    let harness = Harness::start().await;
+    harness.fill(&["blog", "shop", "shop"]).await;
+    // A database from before IDs were kept apart.
+    let old_version = "
+        PRAGMA foreign_keys = OFF;
+        CREATE TABLE old (id INTEGER PRIMARY KEY, name TEXT NOT NULL,
+          name_key TEXT NOT NULL UNIQUE, muted INTEGER NOT NULL DEFAULT 0);
+        INSERT INTO old SELECT id, name, name_key, 1 FROM mailboxes;
+        DROP TABLE mailboxes;
+        ALTER TABLE old RENAME TO mailboxes;
+        DELETE FROM schema_migrations WHERE version >= 7;";
+    harness.database().execute_batch(old_version).unwrap();
+    let before = harness.core.list_messages(None).unwrap();
+
+    let harness = harness.restart().await;
+    assert_eq!(harness.core.list_messages(None).unwrap(), before);
+    assert!(harness
+        .core
+        .list_mailboxes()
+        .unwrap()
+        .iter()
+        .all(|m| m.muted));
+
+    let shop = harness.mailbox_id("shop");
+    harness.core.delete_mailbox(shop).unwrap();
+    assert_eq!(harness.mailboxes(), ["blog"], "its messages go with it");
+    harness.fill(&["cart"]).await;
+    assert_ne!(harness.mailbox_id("cart"), shop);
 }
 
 #[tokio::test]

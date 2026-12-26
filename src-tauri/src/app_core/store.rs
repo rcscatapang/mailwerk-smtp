@@ -82,6 +82,22 @@ const MIGRATIONS: &[&str] = &[
     UPDATE OR IGNORE mailboxes SET name = 'No project', name_key = 'no project'
     WHERE name_key = 'unsorted';
     ",
+    // `AUTOINCREMENT` keeps the ID of a deleted mailbox from going to a new
+    // one, because the window and old notifications may still hold it. Also
+    // restores the spelling of a "No project" that a project created.
+    "
+    CREATE TABLE new_mailboxes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      name_key TEXT NOT NULL UNIQUE,
+      muted INTEGER NOT NULL DEFAULT 0
+    );
+    INSERT INTO new_mailboxes (id, name, name_key, muted)
+      SELECT id, name, name_key, muted FROM mailboxes;
+    DROP TABLE mailboxes;
+    ALTER TABLE new_mailboxes RENAME TO mailboxes;
+    UPDATE mailboxes SET name = 'No project' WHERE name_key = 'no project';
+    ",
 ];
 
 const SELECT_SUMMARY: &str = "
@@ -210,8 +226,11 @@ pub struct Store {
 impl Store {
     pub fn open(path: &Path) -> Result<Self, CoreError> {
         let mut conn = Connection::open(path)?;
-        conn.pragma_update(None, "foreign_keys", "ON")?;
+        // Off while a migration replaces a table, because dropping the old one
+        // would delete every row that refers to it.
+        conn.pragma_update(None, "foreign_keys", "OFF")?;
         migrate(&mut conn)?;
+        conn.pragma_update(None, "foreign_keys", "ON")?;
         let store = Self {
             conn: Mutex::new(conn),
         };
@@ -655,10 +674,11 @@ fn search_query(text: &str) -> String {
         .join(" ")
 }
 
+/// "No project" always has this spelling, because the window looks for it.
 fn mailbox_name(username: Option<&str>) -> &str {
     username
         .map(str::trim)
-        .filter(|name| !name.is_empty())
+        .filter(|name| !name.is_empty() && !name.eq_ignore_ascii_case(NO_PROJECT))
         .unwrap_or(NO_PROJECT)
 }
 
