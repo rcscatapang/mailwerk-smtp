@@ -15,6 +15,7 @@ A macOS menubar app that catches email from local development. Your app sends to
 - A notification when mail arrives. Messages that arrive together share one, and each mailbox can be muted.
 - Each mailbox keeps its newest 500 messages. You can change the limit in Settings.
 - An HTML preview with the remote images, web fonts, and embedded images a customer would see. Links open in your browser. A setting blocks remote content.
+- Desktop and mobile widths for the preview, so you can see an email's phone layout.
 - Text, HTML source, header, and raw source views, each with a copy button. "Details" shows every recipient, including Bcc.
 - A list of the links in a message. "Check links" requests each one and shows whether it works. Nothing is requested before you press it.
 - Attachments can be saved, and any message can be saved as an `.eml` file.

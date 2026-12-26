@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Monitor, Smartphone } from "lucide-react";
 import { CopyButton } from "@/components/copy-button";
 import { LinksView } from "@/components/links-view";
 import { SourceText } from "@/components/source-text";
+import { Button } from "@/components/ui/button";
 import { useSettings } from "@/hooks/use-settings";
+import { useStoredState } from "@/hooks/use-stored-state";
 import { getRawSource, type Header, type Message } from "@/lib/tauri";
 import { cn } from "@/lib/utils";
 
@@ -17,6 +20,17 @@ const VIEWS: { id: View; label: string; shortcut: string }[] = [
   { id: "raw", label: "Raw", shortcut: "5" },
   { id: "links", label: "Links", shortcut: "6" },
 ];
+
+type Device = "desktop" | "mobile";
+
+const DEVICES = [
+  { id: "desktop", label: "Desktop width", icon: Monitor },
+  { id: "mobile", label: "Mobile width (375 pixels)", icon: Smartphone },
+] as const;
+
+function isDevice(value: unknown): value is Device {
+  return value === "desktop" || value === "mobile";
+}
 
 function hasContent(message: Message, view: View): boolean {
   switch (view) {
@@ -37,6 +51,11 @@ function hasContent(message: Message, view: View): boolean {
 /** The chosen view stays chosen for messages that do not have it. */
 export function MessageViews({ message }: { message: Message }) {
   const [chosen, setChosen] = useState<View>("preview");
+  const [device, setDevice] = useStoredState<Device>(
+    "preview-device",
+    "desktop",
+    isDevice,
+  );
   const available = VIEWS.filter((view) => hasContent(message, view.id));
   const current = available.find((view) => view.id === chosen) ?? available[0];
 
@@ -77,11 +96,34 @@ export function MessageViews({ message }: { message: Message }) {
             </button>
           ))}
         </div>
+        {current?.id === "preview" && (
+          <div
+            role="group"
+            aria-label="Preview width"
+            className="flex shrink-0 gap-1"
+          >
+            {DEVICES.map(({ id, label, icon: Icon }) => (
+              <Button
+                key={id}
+                variant="ghost"
+                size="icon"
+                className="aria-pressed:bg-accent"
+                aria-label={label}
+                title={label}
+                aria-pressed={id === device}
+                onClick={() => setDevice(id)}
+              >
+                <Icon aria-hidden />
+              </Button>
+            ))}
+          </div>
+        )}
       </div>
       <ViewContent
         key={`${message.id}-${current?.id}`}
         message={message}
         view={current?.id ?? "raw"}
+        device={device}
       />
     </>
   );
@@ -90,12 +132,13 @@ export function MessageViews({ message }: { message: Message }) {
 interface ViewContentProps {
   message: Message;
   view: View;
+  device: Device;
 }
 
-function ViewContent({ message, view }: ViewContentProps) {
+function ViewContent({ message, view, device }: ViewContentProps) {
   switch (view) {
     case "preview":
-      return <Preview id={message.id} />;
+      return <Preview id={message.id} device={device} />;
     case "text":
       return <SourceText label="Text" text={message.text ?? ""} />;
     case "html":
@@ -109,20 +152,25 @@ function ViewContent({ message, view }: ViewContentProps) {
   }
 }
 
-function Preview({ id }: { id: number }) {
+function Preview({ id, device }: { id: number; device: Device }) {
   const settings = useSettings();
   if (!settings.data) return null;
 
   // The sandbox has no script permission. `allow-popups` only lets a link that
   // opens a new tab reach the app, which opens it in the browser.
   return (
-    <iframe
-      key={String(settings.data.remoteContent)}
-      title="Email preview"
-      sandbox="allow-popups"
-      src={`preview://localhost/${id}/`}
-      className="min-h-0 w-full flex-1 bg-white [color-scheme:light]"
-    />
+    <div className="flex min-h-0 flex-1 justify-center bg-muted">
+      <iframe
+        key={String(settings.data.remoteContent)}
+        title="Email preview"
+        sandbox="allow-popups"
+        src={`preview://localhost/${id}/`}
+        className={cn(
+          "h-full bg-white [color-scheme:light]",
+          device === "mobile" ? "w-[375px] ring-1 ring-border" : "w-full",
+        )}
+      />
+    </div>
   );
 }
 
