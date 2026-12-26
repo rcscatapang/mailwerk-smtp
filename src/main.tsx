@@ -5,7 +5,14 @@ import App from "./App";
 import { hideWebMenu } from "@/lib/web-menu";
 import "./index.css";
 
-const queryClient = new QueryClient();
+// Queries and mutations call the app's own Rust core, so they must also run
+// without a network, and an error is final.
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { networkMode: "always", retry: false },
+    mutations: { networkMode: "always" },
+  },
+});
 
 window.addEventListener("contextmenu", hideWebMenu);
 

@@ -1,6 +1,9 @@
 //! The menubar icon and its menu.
 
+use std::sync::{Mutex, PoisonError};
+
 use tauri::{
+    async_runtime::spawn_blocking,
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::TrayIconBuilder,
     AppHandle, Manager, Wry,
@@ -15,6 +18,9 @@ use crate::{
 struct StateLines {
     server: MenuItem<Wry>,
     unread: MenuItem<Wry>,
+    /// Held from reading the state to showing it, so that an older state never
+    /// replaces a newer one.
+    update: Mutex<()>,
 }
 
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
@@ -22,6 +28,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let lines = StateLines {
         server: line()?,
         unread: line()?,
+        update: Mutex::default(),
     };
     let menu = Menu::with_items(
         app,
@@ -53,18 +60,15 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Shows the current server state and unread count. Returns at once, because
-/// only the main thread can change a menu.
+/// Shows the current server state and unread count. Returns at once, and reads
+/// the database on another thread, because a search can hold it for a while.
 pub fn refresh(app: &AppHandle) {
-    let handle = app.clone();
-    let queued = app.run_on_main_thread(move || {
-        if let Err(error) = update_lines(&handle) {
+    let app = app.clone();
+    spawn_blocking(move || {
+        if let Err(error) = update_lines(&app) {
             eprintln!("could not update the menubar menu: {error}");
         }
     });
-    if let Err(error) = queued {
-        eprintln!("could not update the menubar menu: {error}");
-    }
 }
 
 fn update_lines(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
@@ -73,6 +77,7 @@ fn update_lines(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let (Some(core), Some(lines)) = (app.try_state::<Core>(), app.try_state::<StateLines>()) else {
         return Ok(());
     };
+    let _updating = lines.update.lock().unwrap_or_else(PoisonError::into_inner);
     let unread = core.list_mailboxes()?.iter().map(|m| m.unread).sum();
     lines
         .server

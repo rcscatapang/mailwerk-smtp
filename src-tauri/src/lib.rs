@@ -4,7 +4,8 @@
 //
 //   - Closing the main window HIDES it (see `windows.rs`). The process
 //     keeps running.
-//   - The tray menu is the only way to fully quit: "Quit" calls `app.exit(0)`.
+//   - "Quit" in the tray menu and in the app menu (Cmd+Q) ends the process, and
+//     mail is no longer caught. The tray's calls `app.exit(0)`.
 //   - "Open" re-shows and focuses the hidden window.
 //   - The Dock icon shows only while the window is open.
 //   - The login item starts the app with no window.
@@ -92,13 +93,16 @@ fn apply_appearance(app: &AppHandle, appearance: Appearance) {
     });
 }
 
-#[tauri::command]
+// Commands that use the database are `async`, which runs them off the main
+// thread. A long search would otherwise freeze the window.
+
+#[tauri::command(async)]
 fn list_mailboxes(core: State<Core>) -> Result<Vec<Mailbox>, String> {
     core.list_mailboxes().map_err(|e| e.to_string())
 }
 
 /// Blank `search` lists every message.
-#[tauri::command]
+#[tauri::command(async)]
 fn list_messages(
     core: State<Core>,
     mailbox_id: Option<i64>,
@@ -117,22 +121,22 @@ fn get_server_state(core: State<Core>) -> ServerState {
     core.server_state()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn set_read(core: State<Core>, id: i64, read: bool) -> Result<(), String> {
     core.set_read(id, read).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn mark_all_read(core: State<Core>, mailbox_id: Option<i64>) -> Result<(), String> {
     core.mark_all_read(mailbox_id).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn set_muted(core: State<Core>, mailbox_id: i64, muted: bool) -> Result<(), String> {
     core.set_muted(mailbox_id, muted).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn delete_message(core: State<Core>, id: i64) -> Result<(), String> {
     core.delete_message(id).map_err(|e| e.to_string())
 }
@@ -251,7 +255,7 @@ async fn send_test_email(core: State<'_, Core>) -> Result<(), String> {
     core.send_test_email().await.map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn get_settings(core: State<Core>) -> Result<Settings, String> {
     core.settings().map_err(|e| e.to_string())
 }

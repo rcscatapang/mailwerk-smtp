@@ -131,17 +131,22 @@ fn name_mailboxes(messages: &[&MessageSummary]) -> String {
 
 fn open_clicked(app: &AppHandle, action: &ActionPerformed) {
     let id = |key| action.notification()?.extra().get(key)?.as_i64();
-    let place = match (id(MESSAGE_ID), id(MAILBOX_ID)) {
-        (Some(message_id), Some(mailbox_id)) => {
-            app.state::<Core>().find_place(message_id, mailbox_id)
-        }
-        _ => Ok(Place::default()),
+    let ids = id(MESSAGE_ID).zip(id(MAILBOX_ID));
+    windows::show_main(app);
+    // Off this thread, because a search can hold the database for a while.
+    let app = app.clone();
+    async_runtime::spawn_blocking(move || show_place(&app, ids));
+}
+
+fn show_place(app: &AppHandle, ids: Option<(i64, i64)>) {
+    let place = match ids {
+        Some((message_id, mailbox_id)) => app.state::<Core>().find_place(message_id, mailbox_id),
+        None => Ok(Place::default()),
     };
     let shown = place.map(|place| app.emit(SHOW_MAIL_EVENT, place));
     if let Err(error) = shown {
         eprintln!("could not find the mail of a notification: {error}");
     }
-    windows::show_main(app);
 }
 
 #[cfg(test)]
