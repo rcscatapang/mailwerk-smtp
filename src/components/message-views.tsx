@@ -54,27 +54,29 @@ export function MessageViews({ message }: { message: Message }) {
 
   return (
     <>
-      <div
-        role="group"
-        aria-label="View"
-        className="flex gap-1 overflow-x-auto border-b px-3 py-1.5"
-      >
-        {VIEWS.map((view) => (
-          <button
-            key={view.id}
-            type="button"
-            aria-pressed={view === current}
-            disabled={!available.includes(view)}
-            title={`${view.label} (⌘${view.shortcut})`}
-            onClick={() => setChosen(view.id)}
-            className={cn(
-              "rounded-md px-2.5 py-1 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40",
-              view === current && "bg-accent font-medium",
-            )}
-          >
-            {view.label}
-          </button>
-        ))}
+      <div className="flex h-10 shrink-0 items-center border-b pr-2.5">
+        <div
+          role="group"
+          aria-label="View"
+          className="flex h-full min-w-0 flex-1 items-center gap-1 overflow-x-auto px-2 [&::-webkit-scrollbar]:hidden"
+        >
+          {VIEWS.map((view) => (
+            <button
+              key={view.id}
+              type="button"
+              aria-pressed={view === current}
+              disabled={!available.includes(view)}
+              title={`${view.label} (⌘${view.shortcut})`}
+              onClick={() => setChosen(view.id)}
+              className={cn(
+                "h-7 shrink-0 rounded-md px-2 text-sm text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40",
+                view === current && "bg-accent text-foreground",
+              )}
+            >
+              {view.label}
+            </button>
+          ))}
+        </div>
       </div>
       <ViewContent
         key={`${message.id}-${current?.id}`}
@@ -85,7 +87,12 @@ export function MessageViews({ message }: { message: Message }) {
   );
 }
 
-function ViewContent({ message, view }: { message: Message; view: View }) {
+interface ViewContentProps {
+  message: Message;
+  view: View;
+}
+
+function ViewContent({ message, view }: ViewContentProps) {
   switch (view) {
     case "preview":
       return <Preview id={message.id} />;
@@ -125,7 +132,7 @@ function Headers({ headers }: { headers: Header[] }) {
   return (
     <div className="relative min-h-0 flex-1 overflow-auto">
       <CopyButton text={text} className="absolute top-2 right-4" />
-      <dl className="grid grid-cols-[minmax(6rem,max-content)_1fr] gap-x-4 gap-y-1.5 p-4 pr-24 text-xs select-text">
+      <dl className="grid grid-cols-[minmax(6rem,max-content)_1fr] gap-x-4 gap-y-1.5 p-4 pr-28 text-xs select-text">
         {headers.map((header, index) => (
           <div key={index} className="contents">
             <dt className="text-muted-foreground">{header.name}</dt>

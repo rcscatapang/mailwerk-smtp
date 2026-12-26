@@ -39,7 +39,7 @@ export function ConnectProject() {
       <div className="space-y-1.5">
         <p>Paste these lines into the project's .env file:</p>
         <div className="relative">
-          <pre className="overflow-x-auto rounded-md border bg-muted/40 p-3 pr-20 font-mono text-xs select-text">
+          <pre className="overflow-x-auto rounded-md border bg-muted/40 px-2.5 py-3 pr-24 font-mono text-xs select-text">
             {lines}
           </pre>
           <CopyButton text={lines} className="absolute top-2 right-2" />
@@ -48,7 +48,6 @@ export function ConnectProject() {
       <div className="flex flex-wrap items-center gap-3">
         <Button
           variant="outline"
-          size="sm"
           disabled={server.status !== "listening" || test.isPending}
           onClick={() => test.mutate()}
         >

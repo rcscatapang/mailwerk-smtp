@@ -48,7 +48,7 @@ export function NumberForm({
           onChange={(event) => setValue(event.target.value)}
           className="w-28"
         />
-        <Button type="submit" size="sm" variant="outline" disabled={isPending}>
+        <Button type="submit" variant="outline" disabled={isPending}>
           {buttonLabel}
         </Button>
       </div>

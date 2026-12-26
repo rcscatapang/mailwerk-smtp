@@ -12,19 +12,18 @@ export function AttachmentRow({ message }: { message: Message }) {
   if (message.attachments.length === 0) return null;
 
   return (
-    <section aria-label="Attachments" className="border-b px-4 py-2">
+    <section aria-label="Attachments" className="px-4 pb-2">
       <ul className="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto">
         {message.attachments.map(({ part, name, contentType, size }) => (
           <li key={part} className="max-w-full">
             <Button
               variant="outline"
-              size="sm"
-              className="h-7 max-w-full gap-1.5 px-2 text-xs"
+              className="max-w-full gap-1.5 px-2 text-xs"
               title={`Save ${name} (${contentType})`}
               disabled={save.isPending}
               onClick={() => save.mutate(part)}
             >
-              <Paperclip aria-hidden className="size-3" />
+              <Paperclip aria-hidden />
               <span className="min-w-0 truncate">{name}</span>
               <span className="max-w-32 shrink-0 truncate font-normal text-muted-foreground">
                 {contentType}

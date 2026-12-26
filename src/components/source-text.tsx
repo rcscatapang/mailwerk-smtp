@@ -13,7 +13,7 @@ export function SourceText({ label, text }: { label: string; text: string }) {
       <pre
         tabIndex={0}
         aria-label={label}
-        className="min-h-0 flex-1 overflow-auto p-4 pr-24 font-mono text-xs break-words whitespace-pre-wrap outline-none select-text focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        className="min-h-0 flex-1 overflow-auto p-4 pr-28 font-mono text-xs break-words whitespace-pre-wrap outline-none select-text focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       >
         {shown}
       </pre>

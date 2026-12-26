@@ -127,7 +127,7 @@ function MessageRow({
       onClick={() => onSelect(message.id)}
       style={{ top, height: ROW_HEIGHT }}
       className={cn(
-        "absolute inset-x-0 flex cursor-default flex-col justify-center gap-0.5 border-b px-3 text-xs text-muted-foreground",
+        "absolute inset-x-0 flex cursor-default flex-col justify-center gap-0.5 border-b px-4 text-xs text-muted-foreground",
         selected ? "bg-accent" : "hover:bg-accent/50",
       )}
     >

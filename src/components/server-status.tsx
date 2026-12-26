@@ -42,7 +42,6 @@ export function ServerProblem() {
       </p>
       <div className="flex flex-wrap items-start gap-4">
         <Button
-          size="sm"
           disabled={retry.isPending}
           onClick={() => retry.mutate(state.port)}
         >

@@ -47,7 +47,7 @@ export function SearchField({
         aria-label="Search messages"
         placeholder="Search"
         title="Search messages (⌘F)"
-        className="h-7 pl-7 text-xs md:text-xs"
+        className="pl-7"
         spellCheck={false}
         autoComplete="off"
         value={text}

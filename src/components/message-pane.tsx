@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Download, Trash2 } from "lucide-react";
+import { Download, Info, Trash2 } from "lucide-react";
 import { AttachmentRow } from "@/components/attachment-row";
 import { MessageViews } from "@/components/message-views";
 import { Button } from "@/components/ui/button";
@@ -54,37 +54,36 @@ function MessageHeader({ message, onDelete }: MessageHeaderProps) {
   const save = useMutation({ mutationFn: saveMessage });
 
   return (
-    <header className="border-b px-4 py-2.5">
-      <div className="flex items-start justify-between gap-1">
-        <div className="min-w-0 flex-1 space-y-0.5 pr-3">
+    <header>
+      <div className="flex h-13 items-center gap-1 pr-2.5 pl-4">
+        <div className="min-w-0 flex-1 pr-3">
           <h1
             className="truncate text-base font-semibold select-text"
             title={subjectText(message.subject)}
           >
             {subjectText(message.subject)}
           </h1>
-          <div className="flex flex-wrap justify-between gap-x-4 text-xs text-muted-foreground">
-            <p className="min-w-0 grow basis-48 truncate select-text">
-              {message.sender || "(no sender)"} to{" "}
-              {message.recipients.join(", ")}
-            </p>
-            <time dateTime={message.receivedAt} className="shrink-0">
-              {formatFullTime(message.receivedAt)}
-            </time>
-          </div>
+          <p className="truncate text-xs text-muted-foreground select-text">
+            <span className="text-foreground">
+              {message.sender || "(no sender)"}
+            </span>{" "}
+            to {message.recipients.join(", ")}
+          </p>
         </div>
         <Button
           variant="ghost"
-          size="sm"
+          size="icon"
+          className="aria-expanded:bg-accent"
+          aria-label="Details"
+          title={showDetails ? "Hide details" : "Show details"}
           aria-expanded={showDetails}
           onClick={() => setShowDetails(!showDetails)}
         >
-          Details
+          <Info aria-hidden />
         </Button>
         <Button
           variant="ghost"
           size="icon"
-          className="size-8"
           aria-label="Save message"
           title="Save as .eml"
           disabled={save.isPending}
@@ -95,7 +94,6 @@ function MessageHeader({ message, onDelete }: MessageHeaderProps) {
         <Button
           variant="ghost"
           size="icon"
-          className="size-8"
           aria-label="Delete message"
           title="Delete message (⌫)"
           onClick={() => onDelete(message.id)}
@@ -104,7 +102,7 @@ function MessageHeader({ message, onDelete }: MessageHeaderProps) {
         </Button>
       </div>
       {save.isError && save.variables === message.id && (
-        <p role="alert" className="pt-1.5 text-xs text-destructive">
+        <p role="alert" className="px-4 pb-2 text-xs text-destructive">
           {String(save.error)}
         </p>
       )}
@@ -115,7 +113,13 @@ function MessageHeader({ message, onDelete }: MessageHeaderProps) {
 
 function Details({ message }: { message: Message }) {
   return (
-    <dl className="mt-2 grid max-h-48 grid-cols-[max-content_1fr] gap-x-4 gap-y-1 overflow-y-auto text-xs break-words select-text [&_dd]:min-w-0 [&_dt]:text-muted-foreground">
+    <dl className="grid max-h-48 grid-cols-[max-content_1fr] gap-x-4 gap-y-1 overflow-y-auto px-4 pb-2 text-xs break-words select-text [&_dd]:min-w-0 [&_dt]:text-muted-foreground">
+      <dt>Received</dt>
+      <dd>
+        <time dateTime={message.receivedAt}>
+          {formatFullTime(message.receivedAt)}
+        </time>
+      </dd>
       <dt>Sent from</dt>
       <dd>{message.envelopeFrom || "(empty)"}</dd>
       <dt>Delivered to</dt>

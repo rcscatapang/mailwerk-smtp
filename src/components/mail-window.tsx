@@ -175,12 +175,12 @@ export function MailWindow() {
             onSelect={selectMailbox}
             onShowMenu={(mailbox) => void showMailboxMenu(mailbox)}
           />
-          <footer className="flex items-center justify-between gap-2 border-t py-1 pr-1 pl-4 text-xs text-muted-foreground">
+          <footer className="flex h-10 shrink-0 items-center justify-between gap-2 border-t pr-2.5 pl-4 text-xs text-muted-foreground">
             <ServerStatus />
             <Button
               variant="ghost"
               size="icon"
-              className="ml-auto size-7"
+              className="ml-auto"
               aria-label="Settings"
               title="Settings (⌘,)"
               onClick={() => void openSettings()}
@@ -203,15 +203,14 @@ export function MailWindow() {
               style={{ width: messagesWidth }}
               className="flex max-w-[40%] shrink-0 flex-col"
             >
-              <header className="border-b px-3 pt-1.5 pb-2">
-                <div className="flex items-center justify-between gap-2 pb-1">
-                  <h2 className="truncate text-sm font-semibold">
+              <header>
+                <div className="flex h-13 items-center gap-1 pr-2.5 pl-4">
+                  <h2 className="mr-auto truncate text-base font-semibold">
                     {mailboxName}
                   </h2>
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="ml-auto size-7"
                     aria-label="Mark all as read"
                     title="Mark all as read"
                     disabled={!hasUnread}
@@ -223,7 +222,6 @@ export function MailWindow() {
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="size-7"
                       aria-label="Mailbox actions"
                       title="Mailbox actions"
                       onClick={() => void showMailboxMenu(mailbox)}
@@ -232,7 +230,9 @@ export function MailWindow() {
                     </Button>
                   )}
                 </div>
-                <SearchField key={searchKey} onSearch={setSearch} />
+                <div className="flex h-10 flex-col justify-center border-b px-4">
+                  <SearchField key={searchKey} onSearch={setSearch} />
+                </div>
               </header>
               {error && (
                 <p role="alert" className="p-4 text-sm text-destructive">

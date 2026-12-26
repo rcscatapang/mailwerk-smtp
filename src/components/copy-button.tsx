@@ -25,7 +25,6 @@ export function CopyButton({
   return (
     <Button
       variant="outline"
-      size="sm"
       className={className}
       aria-live="polite"
       onClick={() => copy.mutate()}
