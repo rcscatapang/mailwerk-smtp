@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Monitor, Smartphone } from "lucide-react";
 import { CopyButton } from "@/components/copy-button";
 import { LinksView } from "@/components/links-view";
 import { SourceText } from "@/components/source-text";
 import { Button } from "@/components/ui/button";
+import { useMenuCommands } from "@/hooks/use-menu-commands";
 import { useSettings } from "@/hooks/use-settings";
 import { useStoredState } from "@/hooks/use-stored-state";
 import { getRawSource, type Header, type Message } from "@/lib/tauri";
@@ -25,7 +26,7 @@ type Device = "desktop" | "mobile";
 
 const DEVICES = [
   { id: "desktop", label: "Desktop width", icon: Monitor },
-  { id: "mobile", label: "Mobile width (375 pixels)", icon: Smartphone },
+  { id: "mobile", label: "Mobile width, 375 pixels", icon: Smartphone },
 ] as const;
 
 function isDevice(value: unknown): value is Device {
@@ -59,17 +60,24 @@ export function MessageViews({ message }: { message: Message }) {
   const available = VIEWS.filter((view) => hasContent(message, view.id));
   const current = available.find((view) => view.id === chosen) ?? available[0];
 
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (!event.metaKey || event.shiftKey || event.altKey) return;
-      const view = VIEWS.find((view) => view.shortcut === event.key);
-      if (!view || !hasContent(message, view.id)) return;
-      event.preventDefault();
-      setChosen(view.id);
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [message]);
+  function choose(view: View) {
+    if (hasContent(message, view)) setChosen(view);
+  }
+
+  function switchWidth() {
+    if (current?.id !== "preview") return;
+    setDevice(device === "desktop" ? "mobile" : "desktop");
+  }
+
+  useMenuCommands({
+    "view-preview": () => choose("preview"),
+    "view-text": () => choose("text"),
+    "view-html": () => choose("html"),
+    "view-headers": () => choose("headers"),
+    "view-raw": () => choose("raw"),
+    "view-links": () => choose("links"),
+    "switch-preview-width": switchWidth,
+  });
 
   return (
     <>
@@ -109,7 +117,7 @@ export function MessageViews({ message }: { message: Message }) {
                 size="icon"
                 className="aria-pressed:bg-accent"
                 aria-label={label}
-                title={label}
+                title={`${label} (⇧⌘M)`}
                 aria-pressed={id === device}
                 onClick={() => setDevice(id)}
               >

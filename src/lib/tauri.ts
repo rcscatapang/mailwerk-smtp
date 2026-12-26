@@ -57,6 +57,33 @@ export function onShowSettings(handler: () => void): Promise<UnlistenFn> {
   return listen("show-settings", handler);
 }
 
+/** The items of the menu bar that the window carries out. */
+export type MenuCommand =
+  | "search"
+  | "view-preview"
+  | "view-text"
+  | "view-html"
+  | "view-headers"
+  | "view-raw"
+  | "view-links"
+  | "switch-preview-width"
+  | "larger-text"
+  | "smaller-text"
+  | "normal-text"
+  | "previous-mailbox"
+  | "next-mailbox"
+  | "mark-all-read"
+  | "toggle-read"
+  | "toggle-details"
+  | "save-message";
+
+/** The user chose an item in the menu bar, or pressed its shortcut. */
+export function onMenuCommand(
+  handler: (command: MenuCommand) => void,
+): Promise<UnlistenFn> {
+  return listen<MenuCommand>("menu-command", (event) => handler(event.payload));
+}
+
 /** The name of the mailbox for mail sent without a username. */
 export const NO_PROJECT = "No project";
 

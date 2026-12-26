@@ -14,6 +14,7 @@
 
 pub mod app_core;
 mod dialogs;
+mod menu;
 mod notifications;
 mod preview;
 mod tray;
@@ -23,9 +24,8 @@ use std::sync::Arc;
 
 use serde::Serialize;
 use tauri::{
-    ipc::Response,
-    menu::{Menu, MenuItem, PredefinedMenuItem},
-    ActivationPolicy, AppHandle, Emitter, Manager, RunEvent, State, Theme, WebviewWindow, Wry,
+    ipc::Response, ActivationPolicy, AppHandle, Emitter, Manager, RunEvent, State, Theme,
+    WebviewWindow,
 };
 use tauri_plugin_autostart::ManagerExt;
 use tokio::sync::mpsc::UnboundedSender;
@@ -39,8 +39,6 @@ const MESSAGE_STORED_EVENT: &str = "message-stored";
 const MESSAGES_CHANGED_EVENT: &str = "messages-changed";
 const SERVER_STATE_EVENT: &str = "server-state-changed";
 const SETTINGS_EVENT: &str = "settings-changed";
-
-const SETTINGS_MENU_ID: &str = "settings";
 
 const MESSAGE_GONE: &str = "This message was deleted.";
 
@@ -303,17 +301,6 @@ fn set_launch_at_login(app: AppHandle, enabled: bool) -> Result<bool, String> {
     get_launch_at_login(app)
 }
 
-/// The standard Mac menu with Settings added to the app's own submenu.
-fn app_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
-    let menu = Menu::default(app)?;
-    let settings = MenuItem::with_id(app, SETTINGS_MENU_ID, "Settings…", true, Some("Cmd+,"))?;
-    if let Some(app_submenu) = menu.items()?.first().and_then(|item| item.as_submenu()) {
-        // Below "About Mailwerk" and its separator.
-        app_submenu.insert_items(&[&settings, &PredefinedMenuItem::separator(app)?], 2)?;
-    }
-    Ok(menu)
-}
-
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let mut app = tauri::Builder::default()
@@ -351,12 +338,8 @@ pub fn run() {
             move_agent_port,
             replace_agent_token
         ])
-        .menu(app_menu)
-        .on_menu_event(|app, event| {
-            if event.id == SETTINGS_MENU_ID {
-                windows::show_settings(app);
-            }
-        })
+        .menu(menu::create)
+        .on_menu_event(menu::on_event)
         .setup(|app| {
             let events = AppEvents {
                 app: app.handle().clone(),

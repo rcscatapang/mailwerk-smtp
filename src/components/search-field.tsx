@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { useMenuCommands } from "@/hooks/use-menu-commands";
 
 /** Long enough that typing a word runs one search, not one per letter. */
 const TYPING_PAUSE_MS = 150;
@@ -21,15 +22,7 @@ export function SearchField({ initial, onSearch }: SearchFieldProps) {
     return () => clearTimeout(timer);
   }, [text, onSearch]);
 
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (!event.metaKey || event.shiftKey || event.key !== "f") return;
-      event.preventDefault();
-      input.current?.select();
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  useMenuCommands({ search: () => input.current?.select() });
 
   function clear() {
     setText("");

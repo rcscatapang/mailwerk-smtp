@@ -106,7 +106,12 @@ export function MessageList({
         selectedId === null ? undefined : `message-${selectedId}`
       }
       tabIndex={0}
-      className="relative min-h-0 flex-1 overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+      className={cn(
+        "relative min-h-0 flex-1 overflow-y-auto outline-none",
+        // A selected row already shows where the arrow keys start.
+        selectedId === null &&
+          "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+      )}
     >
       <div style={{ height: messages.length * rowHeight }}>
         {messages.slice(first, last).map((message, offset) => (

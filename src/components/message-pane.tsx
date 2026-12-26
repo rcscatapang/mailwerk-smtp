@@ -6,6 +6,7 @@ import { CheckSwap } from "@/components/check-swap";
 import { MessageViews } from "@/components/message-views";
 import { Button } from "@/components/ui/button";
 import { useJustDone } from "@/hooks/use-just-done";
+import { useMenuCommands } from "@/hooks/use-menu-commands";
 import { formatFullTime, formatSize, subjectText } from "@/lib/format";
 import { openMessage, saveMessage, type Message } from "@/lib/tauri";
 
@@ -59,6 +60,13 @@ function MessageHeader({ message, onDelete }: MessageHeaderProps) {
     save.submittedAt,
   );
 
+  useMenuCommands({
+    "save-message": () => {
+      if (!save.isPending) save.mutate(message.id);
+    },
+    "toggle-details": () => setShowDetails(!showDetails),
+  });
+
   return (
     <header>
       <div className="flex h-13 items-center gap-1 pr-2.5 pl-4">
@@ -81,7 +89,7 @@ function MessageHeader({ message, onDelete }: MessageHeaderProps) {
           size="icon"
           className="aria-expanded:bg-accent"
           aria-label="Details"
-          title={showDetails ? "Hide details" : "Show details"}
+          title={showDetails ? "Hide details (⌘I)" : "Show details (⌘I)"}
           aria-expanded={showDetails}
           onClick={() => setShowDetails(!showDetails)}
         >
@@ -91,7 +99,7 @@ function MessageHeader({ message, onDelete }: MessageHeaderProps) {
           variant="ghost"
           size="icon"
           aria-label="Save message"
-          title="Save as .eml"
+          title="Save as .eml (⌘S)"
           disabled={save.isPending}
           onClick={() => save.mutate(message.id)}
         >

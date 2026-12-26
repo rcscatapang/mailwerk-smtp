@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bot,
   ChevronLeft,
+  Keyboard,
   Monitor,
   Moon,
   Plug,
@@ -20,6 +21,7 @@ import { useJustDone } from "@/hooks/use-just-done";
 import { useServerState } from "@/hooks/use-server-state";
 import { useSettings } from "@/hooks/use-settings";
 import { serverProblem } from "@/lib/server-problem";
+import { SHORTCUT_GROUPS } from "@/lib/shortcuts";
 import type { TextSize } from "@/lib/text-size";
 import {
   getLaunchAtLogin,
@@ -32,10 +34,11 @@ import {
 /** The largest number the core can store. */
 const MAX_MESSAGE_LIMIT = 4_294_967_295;
 
-type Section = "general" | "connect" | "agent";
+type Section = "general" | "shortcuts" | "connect" | "agent";
 
 const SECTIONS: { id: Section; label: string; icon: LucideIcon }[] = [
   { id: "general", label: "General", icon: SlidersHorizontal },
+  { id: "shortcuts", label: "Shortcuts", icon: Keyboard },
   { id: "connect", label: "Connect a project", icon: Plug },
   { id: "agent", label: "Connect an agent", icon: Bot },
 ];
@@ -144,6 +147,7 @@ export function SettingsPage({
               </SettingGroup>
             </div>
           )}
+          {section === "shortcuts" && <Shortcuts />}
           {section === "connect" && <ConnectProject />}
           {section === "agent" && <ConnectAgent />}
         </div>
@@ -285,6 +289,35 @@ function ServerPort() {
     >
       <PortForm id={id} port={server.port} />
     </SettingRow>
+  );
+}
+
+function Shortcuts() {
+  return (
+    <div className="space-y-6">
+      {SHORTCUT_GROUPS.map(({ title, shortcuts }) => (
+        <SettingGroup key={title} title={title}>
+          {shortcuts.map(({ label, keys }) => (
+            <div
+              key={label}
+              className="flex items-center justify-between gap-6 px-4 py-2 text-sm"
+            >
+              <span>{label}</span>
+              <span className="flex shrink-0 gap-1">
+                {keys.map((key) => (
+                  <kbd
+                    key={key}
+                    className="min-w-6 rounded-sm border bg-muted px-1.5 py-0.5 text-center font-sans text-xs text-muted-foreground"
+                  >
+                    {key}
+                  </kbd>
+                ))}
+              </span>
+            </div>
+          ))}
+        </SettingGroup>
+      ))}
+    </div>
   );
 }
 

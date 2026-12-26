@@ -1,5 +1,7 @@
+import { useEffect, useRef } from "react";
 import { BellOff, Inbox, Mails, type LucideIcon } from "lucide-react";
 import { SidebarButton } from "@/components/sidebar-button";
+import { useMenuCommands } from "@/hooks/use-menu-commands";
 import { NO_PROJECT, type Mailbox } from "@/lib/tauri";
 
 interface MailboxListProps {
@@ -19,6 +21,19 @@ export function MailboxList({
   const allUnread = mailboxes.reduce((sum, { unread }) => sum + unread, 0);
   const noProject = mailboxes.find(({ name }) => name === NO_PROJECT);
   const projects = mailboxes.filter((mailbox) => mailbox !== noProject);
+
+  /** Selects the mailbox `step` rows below, or above when negative. */
+  function selectNearby(step: number) {
+    const ids = [null, ...projects.map(({ id }) => id)];
+    if (noProject) ids.splice(1, 0, noProject.id);
+    const next = ids[ids.indexOf(selectedId) + step];
+    if (next !== undefined) onSelect(next);
+  }
+
+  useMenuCommands({
+    "previous-mailbox": () => selectNearby(-1),
+    "next-mailbox": () => selectNearby(1),
+  });
 
   const mailboxRow = (mailbox: Mailbox) => (
     <MailboxRow
@@ -84,8 +99,15 @@ function MailboxRow({
   onSelect,
   onShowMenu,
 }: MailboxRowProps) {
+  const row = useRef<HTMLLIElement>(null);
+
+  // A shortcut can select a mailbox that is out of view.
+  useEffect(() => {
+    if (selected) row.current?.scrollIntoView({ block: "nearest" });
+  }, [selected]);
+
   return (
-    <li>
+    <li ref={row}>
       <SidebarButton
         icon={icon}
         selected={selected}

@@ -16,11 +16,17 @@ import { SearchField } from "@/components/search-field";
 import { ServerProblem, ServerStatus } from "@/components/server-status";
 import { SettingsPage } from "@/components/settings-page";
 import { Button } from "@/components/ui/button";
+import { useMenuCommands } from "@/hooks/use-menu-commands";
 import { useStoredState } from "@/hooks/use-stored-state";
 import { useTauriEvent } from "@/hooks/use-tauri-event";
 import { showMailboxMenu } from "@/lib/mailbox-menu";
 import { showMessageMenu } from "@/lib/message-menu";
-import { isTextSize, ROOT_FONT_SIZES, type TextSize } from "@/lib/text-size";
+import {
+  isTextSize,
+  ROOT_FONT_SIZES,
+  stepTextSize,
+  type TextSize,
+} from "@/lib/text-size";
 import {
   deleteMessage,
   listMailboxes,
@@ -145,19 +151,42 @@ export function MailWindow() {
         void deleteMessage(selectedId);
         return;
       }
-      const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-      if (!step || !messages.data?.length) return;
-      event.preventDefault();
+      // The menu bar uses the arrow keys with modifiers.
+      if (event.metaKey || event.altKey || event.ctrlKey) return;
+      if (!messages.data?.length) return;
       const current = messages.data.findIndex(
         (message) => message.id === selectedId,
       );
-      const next = current < 0 ? 0 : current + step;
+      const next = {
+        ArrowDown: current + 1,
+        ArrowUp: Math.max(0, current - 1),
+        Home: 0,
+        End: messages.data.length - 1,
+      }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
       const message = messages.data[next];
       if (message) setSelectedId(message.id);
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [messages.data, selectedId, showSettings]);
+
+  function toggleRead() {
+    const message = messages.data?.find(({ id }) => id === selectedId);
+    if (message) void setRead(message.id, !message.isRead);
+  }
+
+  useMenuCommands({
+    "larger-text": () => setTextSize(stepTextSize(textSize, 1)),
+    "smaller-text": () => setTextSize(stepTextSize(textSize, -1)),
+    "normal-text": () => setTextSize("normal"),
+    // The mail is not on screen while Settings is open.
+    ...(!showSettings && {
+      "toggle-read": toggleRead,
+      "mark-all-read": () => void markAllRead(mailboxId),
+    }),
+  });
 
   // When the open message is removed, open the one below it, or the one above
   // if it was the last.
@@ -257,7 +286,7 @@ export function MailWindow() {
                     variant="ghost"
                     size="icon"
                     aria-label="Mark all as read"
-                    title="Mark all as read"
+                    title="Mark all as read (⌥⌘U)"
                     disabled={!hasUnread}
                     onClick={() => void markAllRead(mailboxId)}
                   >

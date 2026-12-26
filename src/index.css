@@ -84,6 +84,10 @@
   * {
     @apply border-border outline-ring/50;
   }
+  /* Only the panes scroll. The window itself does not move or bounce. */
+  html {
+    @apply overflow-hidden overscroll-none;
+  }
   body {
     @apply bg-background text-foreground antialiased;
   }
