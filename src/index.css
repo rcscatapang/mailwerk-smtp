@@ -93,6 +93,11 @@
     @apply overflow-hidden overscroll-none;
   }
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply bg-sidebar text-foreground antialiased;
+  }
+  /* `main.tsx` sets this where the window itself draws the sidebar's glass. The
+     tint keeps gray text readable over any wallpaper. */
+  html[data-glass] body {
+    @apply bg-sidebar/50;
   }
 }

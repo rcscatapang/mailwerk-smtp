@@ -18,7 +18,7 @@ Hello there,
 Mailwerk is catching your mail. Here's a test email with a bit of
 everything, so you can see how your own emails will look.
 
-It's in the Test mailbox because it was sent with the username "Test".
+It's in the "test" mailbox because it was sent with the username "test".
 Your projects get their own mailbox the same way.
 
 TEXT
@@ -75,7 +75,7 @@ Content-Type: text/html; charset=utf-8
     <div class="card">
       <p>Hello there,</p>
       <p>Mailwerk is catching your mail. Here's a test email with a bit of everything, so you can see how your own emails will look.</p>
-      <p>It's in the Test mailbox because it was sent with the username "Test". Your projects get their own mailbox the same way.</p>
+      <p>It's in the "test" mailbox because it was sent with the username "test". Your projects get their own mailbox the same way.</p>
 
       <h2>Text</h2>
       <p>You can check <strong>bold</strong>, <em>italic</em>, and <code>code</code>, plus special characters like é ñ ü € 日本語.</p>

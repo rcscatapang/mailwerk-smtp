@@ -89,7 +89,7 @@ export function ConnectProject() {
         </Button>
         {test.isSuccess && (
           <p role="status" className="text-muted-foreground">
-            Sent. It is in the Test mailbox.
+            Sent. It is in the "test" mailbox.
           </p>
         )}
         {test.isError && (

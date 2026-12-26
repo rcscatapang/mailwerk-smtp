@@ -41,7 +41,7 @@ export function onSettingsChanged(
   );
 }
 
-/** Sends an email through the server, to the mailbox "Test". */
+/** Sends an email through the server, to the mailbox "test". */
 export function sendTestEmail(): Promise<void> {
   return invoke("send_test_email");
 }

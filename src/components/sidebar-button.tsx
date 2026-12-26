@@ -17,7 +17,7 @@ export function SidebarButton({
       type="button"
       aria-current={selected || undefined}
       className={cn(
-        "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm outline-none hover:bg-foreground/4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+        "flex h-8 w-full items-center gap-2 rounded-full px-2.5 text-left text-sm outline-none hover:bg-foreground/4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
         selected && "bg-foreground/8 font-medium hover:bg-foreground/8",
       )}
       {...props}

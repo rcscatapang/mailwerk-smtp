@@ -105,7 +105,7 @@ export function SettingsPage({
       <nav
         aria-label="Settings"
         style={{ width: sidebarWidth }}
-        className="flex max-w-[25%] min-w-max shrink-0 flex-col bg-sidebar"
+        className="flex max-w-[25%] min-w-max shrink-0 flex-col pt-2"
       >
         <DragStrip />
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-2 pb-2.5">
@@ -140,7 +140,7 @@ export function SettingsPage({
       </nav>
       {/* The space for a scrollbar is always kept, so that every section is
           centered in the same place. */}
-      <main className="min-w-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
+      <main className="my-2 mr-2 min-w-0 flex-1 overflow-y-auto rounded-xl border bg-background [scrollbar-gutter:stable]">
         <header
           data-tauri-drag-region="deep"
           className="sticky top-0 z-10 bg-background"

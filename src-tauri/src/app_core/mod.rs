@@ -324,7 +324,7 @@ impl Core {
         self.agent.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Sends an email through the server, to the mailbox "Test".
+    /// Sends an email through the server, to the mailbox "test".
     pub async fn send_test_email(&self) -> Result<(), CoreError> {
         let ServerState::Listening { port } = self.server_state() else {
             return Err(CoreError::NotListening);

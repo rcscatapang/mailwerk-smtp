@@ -15,7 +15,7 @@ use super::HOST;
 const TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Names the mailbox that the test email goes to.
-const USERNAME: &str = "Test";
+const USERNAME: &str = "test";
 
 /// The message does not name the last one, so it shows as Bcc.
 const RECIPIENTS: [&str; 3] = ["you@example.com", "copy@example.com", "bcc@example.com"];

@@ -279,7 +279,7 @@ export function MailWindow({ onShowAbout }: { onShowAbout: () => void }) {
     <div className="flex h-screen overflow-hidden select-none">
       <aside
         style={{ width: mailboxesWidth }}
-        className="flex max-w-[25%] shrink-0 flex-col bg-sidebar"
+        className="flex max-w-[25%] shrink-0 flex-col pt-2"
       >
         <DragStrip />
         <MailboxList
@@ -308,7 +308,7 @@ export function MailWindow({ onShowAbout }: { onShowAbout: () => void }) {
         onResize={setMailboxesWidth}
         {...MAILBOXES}
       />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="my-2 mr-2 flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border bg-background">
         <ServerProblem />
         <FailedSends />
         <div className="flex min-h-0 flex-1">

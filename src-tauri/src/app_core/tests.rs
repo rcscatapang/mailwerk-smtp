@@ -278,11 +278,11 @@ const HELLO: &str = "Subject: Hello\r\n\r\nHi\r\n";
 #[tokio::test]
 async fn login_chooses_the_mailbox_whatever_the_password() {
     let harness = Harness::start().await;
-    let plain = |password: &str| BASE64.encode(format!("PROCURA\0PROCURA\0{password}"));
+    let plain = |password: &str| BASE64.encode(format!("SHOP\0SHOP\0{password}"));
 
     for password in ["secret", ""] {
         let mut client = Client::connect(harness.port).await;
-        client.login("CLOVERLY", password).await;
+        client.login("BLOG", password).await;
         client.send(&["a@example.test"], HELLO).await;
 
         let mut client = Client::connect(harness.port).await;
@@ -296,7 +296,7 @@ async fn login_chooses_the_mailbox_whatever_the_password() {
         client.send(&["a@example.test"], HELLO).await;
     }
 
-    let one_round = ["PROCURA", "PROCURA", "CLOVERLY"];
+    let one_round = ["SHOP", "SHOP", "BLOG"];
     assert_eq!(harness.mailboxes(), [one_round, one_round].concat());
 }
 
@@ -304,13 +304,13 @@ async fn login_chooses_the_mailbox_whatever_the_password() {
 async fn mailbox_names_ignore_case_and_outer_spaces() {
     let harness = Harness::start().await;
 
-    for username in ["Cloverly", "CLOVERLY", " cloverly "] {
+    for username in ["Blog", "BLOG", " blog "] {
         let mut client = Client::connect(harness.port).await;
         client.login(username, "").await;
         client.send(&["a@example.test"], HELLO).await;
     }
 
-    assert_eq!(harness.mailboxes(), ["Cloverly"; 3]);
+    assert_eq!(harness.mailboxes(), ["Blog"; 3]);
 }
 
 #[tokio::test]
@@ -410,7 +410,7 @@ async fn reports_each_stored_message() {
 async fn messages_survive_a_restart() {
     let harness = Harness::start().await;
     let mut client = Client::connect(harness.port).await;
-    client.login("CLOVERLY", "").await;
+    client.login("BLOG", "").await;
     client.send(&["a@example.test"], HELLO).await;
     let before = harness.newest();
 
@@ -556,7 +556,7 @@ async fn keeps_addresses_without_a_domain() {
 async fn reset_clears_the_current_message_and_keeps_the_login() {
     let harness = Harness::start().await;
     let mut client = Client::connect(harness.port).await;
-    client.login("CLOVERLY", "").await;
+    client.login("BLOG", "").await;
     client.expect("MAIL FROM:<old@example.test>", "250").await;
     client.expect("RCPT TO:<old@example.test>", "250").await;
 
@@ -566,7 +566,7 @@ async fn reset_clears_the_current_message_and_keeps_the_login() {
 
     let message = harness.newest();
     assert_eq!(message.summary.recipients, ["new@example.test"]);
-    assert_eq!(message.summary.mailbox, "CLOVERLY");
+    assert_eq!(message.summary.mailbox, "BLOG");
 }
 
 #[tokio::test]
@@ -642,7 +642,7 @@ async fn retries_a_port_after_the_other_app_quits() {
 #[tokio::test]
 async fn lists_mailboxes_by_name_and_their_own_messages() {
     let harness = Harness::start().await;
-    for (username, subject) in [("PROCURA", "One"), ("abdom", "Two"), ("PROCURA", "Three")] {
+    for (username, subject) in [("SHOP", "One"), ("blog", "Two"), ("SHOP", "Three")] {
         let mut client = Client::connect(harness.port).await;
         client.login(username, "").await;
         let data = format!("Subject: {subject}\r\n\r\nHi\r\n");
@@ -651,7 +651,7 @@ async fn lists_mailboxes_by_name_and_their_own_messages() {
 
     let mailboxes = harness.core.list_mailboxes().unwrap();
     let names: Vec<_> = mailboxes.iter().map(|mailbox| &mailbox.name).collect();
-    assert_eq!(names, ["abdom", "PROCURA"]);
+    assert_eq!(names, ["blog", "SHOP"]);
 
     let subjects = |mailbox_id| -> Vec<_> {
         let messages = harness.core.list_messages(mailbox_id).unwrap();
@@ -767,7 +767,7 @@ async fn reads_the_people_and_the_date_from_the_headers() {
 async fn keeps_the_conversation_of_each_message_without_the_login() {
     let harness = Harness::start().await;
     let mut client = Client::connect(harness.port).await;
-    client.login("CLOVERLY", "secret").await;
+    client.login("BLOG", "secret").await;
     client.send(&["first@example.test"], HELLO).await;
     client.send(&["second@example.test"], HELLO).await;
 
@@ -797,7 +797,7 @@ async fn keeps_the_conversation_of_each_message_without_the_login() {
     assert_eq!(harness.newest().conversation, Some(expected));
 
     let mut client = Client::connect(harness.port).await;
-    let credentials = BASE64.encode("\0CLOVERLY\0secret");
+    let credentials = BASE64.encode("\0BLOG\0secret");
     let command = format!("AUTH PLAIN {credentials}");
     client.expect(&command, "235").await;
     client.send(&["a@example.test"], HELLO).await;
@@ -852,14 +852,14 @@ async fn reports_mail_that_an_app_could_not_send() {
     assert_eq!(harness.failed_sends(5).await, expected);
 
     let mut client = Client::connect(harness.port).await;
-    client.login("CLOVERLY", "").await;
+    client.login("BLOG", "").await;
     client.start_data(&["a@example.test"]).await;
     client.write(b"Subject: Cut off\r\n\r\nHal").await;
     drop(client);
     expected.push("The app closed the connection before the message was complete.");
     assert_eq!(harness.failed_sends(6).await, expected);
     let newest = &harness.core.failed_sends()[0];
-    assert_eq!(newest.username.as_deref(), Some("CLOVERLY"));
+    assert_eq!(newest.username.as_deref(), Some("BLOG"));
     assert!(newest
         .conversation
         .contains("App: RCPT TO:<a@example.test>"));
@@ -1335,7 +1335,7 @@ async fn the_test_email_arrives_like_any_other() {
     harness.core.send_test_email().await.unwrap();
 
     let message = harness.newest();
-    assert_eq!(message.summary.mailbox, "Test");
+    assert_eq!(message.summary.mailbox, "test");
     let subject = message.summary.subject.as_deref();
     assert_eq!(subject, Some("Test email from Mailwerk"));
     let recipients = ["you@example.com", "copy@example.com", "bcc@example.com"];
