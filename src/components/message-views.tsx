@@ -172,7 +172,8 @@ function Preview({ id, device }: { id: number; device: Device }) {
         key={String(settings.data.remoteContent)}
         title="Email preview"
         sandbox="allow-popups"
-        src={`preview://localhost/${id}/`}
+        // `preview.rs` lets the frame open only an address with this query.
+        src={`preview://localhost/${id}/?frame`}
         className={cn(
           "h-full bg-white [color-scheme:light]",
           // Pixels, because the email must not follow the app's text size.

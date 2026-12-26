@@ -73,11 +73,17 @@ fn status_only(status: StatusCode) -> Response<Vec<u8>> {
     response
 }
 
-/// The app's own pages and previews. Anything else is a link in an email.
+/// Marks the address that `message-views.tsx` gives the preview frame. A
+/// relative link in an email also gets the preview scheme, but not this query.
+const FRAME_QUERY: &str = "frame";
+
+/// The app's own pages and the preview frame. Anything else is a link in an
+/// email.
 fn is_app_page(url: &Url) -> bool {
     let is_dev_server =
         tauri::is_dev() && url.host_str() == Some("localhost") && url.port() == Some(1430);
-    is_dev_server || ["tauri", "about", PREVIEW_SCHEME].contains(&url.scheme())
+    let is_preview_frame = url.scheme() == PREVIEW_SCHEME && url.query() == Some(FRAME_QUERY);
+    is_dev_server || is_preview_frame || ["tauri", "about"].contains(&url.scheme())
 }
 
 /// Other schemes could start another app with content from an email.
@@ -118,6 +124,16 @@ mod tests {
             "preview://localhost/1/",
         ] {
             assert!(!leaves(link), "{link}");
+        }
+    }
+
+    #[test]
+    fn a_link_in_an_email_does_not_replace_the_preview() {
+        let frame = Url::parse("preview://localhost/7/?frame").unwrap();
+        assert!(is_app_page(&frame));
+        assert!(is_app_page(&frame.join("#terms").unwrap()));
+        for link in ["/orders/1", "/3/", "orders", "?page=2"] {
+            assert!(!is_app_page(&frame.join(link).unwrap()), "{link}");
         }
     }
 

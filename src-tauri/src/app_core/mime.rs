@@ -154,12 +154,13 @@ pub fn html_body(message: &Message) -> Option<String> {
     join_bodies(message.html_body().filter(is_html))
 }
 
+/// `None` when there is nothing to show, such as for an empty HTML part.
 fn join_bodies<'m>(parts: impl Iterator<Item = MessagePart<'m>>) -> Option<String> {
     let bodies: Vec<_> = parts
         .filter_map(|part| part.html_utf8().or_else(|| part.text()))
         .map(Cow::into_owned)
         .collect();
-    (!bodies.is_empty()).then(|| bodies.join("\n"))
+    Some(bodies.join("\n")).filter(|body| !body.trim().is_empty())
 }
 
 fn addresses(list: AddressList) -> Vec<String> {

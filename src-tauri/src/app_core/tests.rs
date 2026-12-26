@@ -669,6 +669,10 @@ async fn offers_only_the_bodies_the_app_sent() {
     let message = harness.newest();
     assert_eq!(message.text.as_deref(), Some("Hi\r\n"));
     assert_eq!(message.html, None);
+
+    let empty_html = "Content-Type: text/html\r\n\r\n\r\n";
+    client.send(&["a@example.test"], empty_html).await;
+    assert_eq!(harness.newest().html, None);
 }
 
 #[tokio::test]
