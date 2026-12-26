@@ -67,7 +67,7 @@ If port 2525 is already in use, the window names the app that holds it and lets 
 
 ## Development
 
-Prerequisites: Rust (stable, via rustup), Node.js 22 or later, Xcode Command Line Tools.
+Prerequisites: Rust (stable, via rustup), Node.js 22.18 or later, Xcode Command Line Tools.
 
 ```sh
 npm install
@@ -79,6 +79,7 @@ Run these checks before committing:
 
 ```sh
 npm run build
+npm test
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
