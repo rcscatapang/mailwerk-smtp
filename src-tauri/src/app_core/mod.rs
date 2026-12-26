@@ -4,6 +4,7 @@
 //! calls the methods on [`Core`].
 
 mod file_name;
+mod links;
 mod mime;
 mod port_owner;
 mod preview;
@@ -29,6 +30,7 @@ use tokio::{
     time::timeout,
 };
 
+pub use links::{CheckedLink, Link, LinkResult};
 pub use mime::{Attachment, Header};
 pub use preview::{Resource, SCHEME as PREVIEW_SCHEME};
 use store::Store;
@@ -58,6 +60,8 @@ pub enum CoreError {
     NotListening,
     #[error("could not send the test email: {0}")]
     TestEmail(io::Error),
+    #[error("could not check the links: {0}")]
+    LinkCheck(reqwest::Error),
 }
 
 /// Receives what happens in the core. Called from the SMTP server's tasks, so
@@ -283,6 +287,16 @@ impl Core {
     /// The bytes the app sent, or `None` if the message is gone.
     pub fn raw_source(&self, id: i64) -> Result<Option<Vec<u8>>, CoreError> {
         self.store.raw_source(id)
+    }
+
+    /// Requests each web link of a message, which can use up one-time links.
+    /// Nothing else in the core sends a request.
+    pub async fn check_links(&self, id: i64) -> Result<Vec<CheckedLink>, CoreError> {
+        let Some(message) = self.open_message(id)? else {
+            return Ok(Vec::new());
+        };
+        let checked = links::check(&message.links).await;
+        checked.map_err(CoreError::LinkCheck)
     }
 
     /// The message as an `.eml` file, or `None` if it is gone.

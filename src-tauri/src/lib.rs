@@ -31,7 +31,8 @@ use tauri_plugin_autostart::ManagerExt;
 use tokio::sync::mpsc::UnboundedSender;
 
 use app_core::{
-    Core, EventSink, Mailbox, Message, MessageSummary, ServerState, Settings, DEFAULT_PORT,
+    CheckedLink, Core, EventSink, Mailbox, Message, MessageSummary, ServerState, Settings,
+    DEFAULT_PORT,
 };
 
 const MESSAGE_STORED_EVENT: &str = "message-stored";
@@ -170,6 +171,11 @@ fn describe_mailbox(core: &Core, id: i64) -> Result<(String, String), String> {
 }
 
 #[tauri::command]
+async fn check_links(core: State<'_, Core>, id: i64) -> Result<Vec<CheckedLink>, String> {
+    core.check_links(id).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 async fn save_message(window: WebviewWindow, core: State<'_, Core>, id: i64) -> Result<(), String> {
     let file = core.message_file(id).map_err(|e| e.to_string())?;
     dialogs::save(&window, &file.ok_or(MESSAGE_GONE)?)
@@ -295,6 +301,7 @@ pub fn run() {
             get_raw_source,
             mark_read,
             mark_all_read,
+            check_links,
             save_message,
             save_attachment,
             set_muted,

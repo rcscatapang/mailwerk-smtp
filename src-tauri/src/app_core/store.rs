@@ -14,6 +14,7 @@ use rusqlite::{
 use serde::{Deserialize, Serialize};
 
 use super::{
+    links::{self, Link},
     mime::{Attachment, Content, Header, StoredFields},
     CoreError,
 };
@@ -151,6 +152,7 @@ pub struct Message {
     pub html: Option<String>,
     pub headers: Vec<Header>,
     pub attachments: Vec<Attachment>,
+    pub links: Vec<Link>,
 }
 
 pub struct Store {
@@ -407,6 +409,7 @@ impl Store {
             summary,
             envelope_from,
             hidden_recipients,
+            links: links::list(content.html.as_deref(), content.text.as_deref()),
             message_id: content.message_id,
             size: raw.len(),
             text: content.text,

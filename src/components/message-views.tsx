@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CopyButton } from "@/components/copy-button";
+import { LinksView } from "@/components/links-view";
 import { SourceText } from "@/components/source-text";
 import { useSettings } from "@/hooks/use-settings";
 import { getRawSource, type Header, type Message } from "@/lib/tauri";
 import { cn } from "@/lib/utils";
 
-type View = "preview" | "text" | "html" | "headers" | "raw";
+type View = "preview" | "text" | "html" | "headers" | "raw" | "links";
 
 const VIEWS: { id: View; label: string; shortcut: string }[] = [
   { id: "preview", label: "Preview", shortcut: "1" },
@@ -14,6 +15,7 @@ const VIEWS: { id: View; label: string; shortcut: string }[] = [
   { id: "html", label: "HTML", shortcut: "3" },
   { id: "headers", label: "Headers", shortcut: "4" },
   { id: "raw", label: "Raw", shortcut: "5" },
+  { id: "links", label: "Links", shortcut: "6" },
 ];
 
 function hasContent(message: Message, view: View): boolean {
@@ -27,6 +29,8 @@ function hasContent(message: Message, view: View): boolean {
       return message.headers.length > 0;
     case "raw":
       return true;
+    case "links":
+      return message.links.length > 0;
   }
 }
 
@@ -93,6 +97,8 @@ function ViewContent({ message, view }: { message: Message; view: View }) {
       return <Headers headers={message.headers} />;
     case "raw":
       return <RawSource id={message.id} />;
+    case "links":
+      return <LinksView message={message} />;
   }
 }
 

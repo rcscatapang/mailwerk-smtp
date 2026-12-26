@@ -12,13 +12,13 @@ use base64::{engine::general_purpose::STANDARD as BASE64, Engine};
 use tempfile::TempDir;
 use tokio::{
     io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
-    net::TcpStream,
+    net::{TcpListener, TcpStream},
     time::{timeout, Instant},
 };
 
 use super::{
-    smtp::MAX_MESSAGE_SIZE, Attachment, Core, CoreError, EventSink, Message, MessageSummary, Place,
-    Resource, ServerState, Settings,
+    smtp::MAX_MESSAGE_SIZE, Attachment, CheckedLink, Core, CoreError, EventSink, LinkResult,
+    Message, MessageSummary, Place, Resource, ServerState, Settings,
 };
 
 const REPLY_TIMEOUT: Duration = Duration::from_secs(5);
@@ -1158,4 +1158,207 @@ async fn a_message_file_is_the_raw_source_named_by_subject() {
         assert_eq!(file.bytes, sent.as_bytes());
     }
     assert_eq!(harness.core.message_file(99).unwrap(), None);
+}
+
+/// A web server that records requests as "METHOD /path".
+struct Site {
+    port: u16,
+    requests: Arc<Mutex<Vec<String>>>,
+}
+
+impl Site {
+    async fn start() -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let requests = Arc::new(Mutex::new(Vec::new()));
+        let recorded = requests.clone();
+        tokio::spawn(async move {
+            loop {
+                let (stream, _) = listener.accept().await.unwrap();
+                tokio::spawn(answer(BufReader::new(stream), recorded.clone()));
+            }
+        });
+        Self { port, requests }
+    }
+
+    fn requests(&self) -> Vec<String> {
+        let mut requests = self.requests.lock().unwrap().clone();
+        requests.sort();
+        requests
+    }
+}
+
+async fn answer(mut stream: BufReader<TcpStream>, recorded: Arc<Mutex<Vec<String>>>) {
+    let mut first_line = String::new();
+    stream.read_line(&mut first_line).await.unwrap();
+    let request = first_line.trim_end_matches(" HTTP/1.1\r\n").to_owned();
+    recorded.lock().unwrap().push(request.clone());
+    let mut line = String::new();
+    while stream.read_line(&mut line).await.unwrap() > 2 {
+        line.clear();
+    }
+    let (method, path) = request.split_once(' ').unwrap();
+    let status = match (method, path) {
+        (_, "/ok") | ("GET", "/no-head") => "200 OK",
+        ("HEAD", "/no-head") => "405 Method Not Allowed",
+        (_, "/moved") => "302 Found\r\nLocation: /ok",
+        (_, "/loop") => "302 Found\r\nLocation: /loop",
+        (_, "/silent") => std::future::pending().await,
+        _ => "404 Not Found",
+    };
+    let reply = format!("HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+    stream.write_all(reply.as_bytes()).await.unwrap();
+}
+
+async fn receive_html(harness: &Harness, html: &str) -> Message {
+    let mut client = Client::connect(harness.port).await;
+    let sent = format!("Content-Type: text/html\r\n\r\n{html}\r\n");
+    client.send(&["a@example.test"], &sent).await;
+    harness.newest()
+}
+
+fn links(message: &Message) -> Vec<(&str, &str)> {
+    let links = message.links.iter();
+    links.map(|l| (l.text.as_str(), l.url.as_str())).collect()
+}
+
+#[tokio::test]
+async fn lists_the_links_of_the_html() {
+    let harness = Harness::start().await;
+    let html = "<style>a{content:\"<a href='http://no.test'>\"}</style><!-- <a href=http://no.test> -->\
+        <a href='http://a.test/?x=1&amp;y=2'>Reset <b>your</b><br>password</a> after\
+        <A HREF=\"mailto:me@a.test\">Mail</A><a href='#top'>Top</a><a name=x>Anchor</a>\
+        <a href='http://a.test/logo'><img src=x alt='Our logo'></a><a href='http://a.test/logo'></a>";
+
+    let message = receive_html(&harness, html).await;
+
+    let expected = [
+        ("Reset your password", "http://a.test/?x=1&y=2"),
+        ("Mail", "mailto:me@a.test"),
+        ("Our logo", "http://a.test/logo"),
+        ("", "http://a.test/logo"),
+    ];
+    assert_eq!(links(&message), expected);
+}
+
+#[tokio::test]
+async fn lists_the_links_of_a_message_without_html() {
+    let harness = Harness::start().await;
+    let mut client = Client::connect(harness.port).await;
+    let sent =
+        "Subject: Hi\r\n\r\nSee https://a.test/x. (Or <http://b.test/y_(z)>, https://c.test/!)\r\n";
+
+    client.send(&["a@example.test"], sent).await;
+
+    let expected = [
+        ("", "https://a.test/x"),
+        ("", "http://b.test/y_(z)"),
+        ("", "https://c.test/"),
+    ];
+    assert_eq!(links(&harness.newest()), expected);
+}
+
+#[tokio::test]
+async fn requests_links_only_when_asked() {
+    let harness = Harness::start().await;
+    let site = Site::start().await;
+    let html = format!("<a href='http://127.0.0.1:{}/ok'>One</a>", site.port);
+
+    let id = receive_html(&harness, &html).await.summary.id;
+    harness.core.search(None, "one").unwrap();
+    harness.preview();
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(site.requests(), Vec::<String>::new());
+
+    harness.core.check_links(id).await.unwrap();
+    assert_eq!(site.requests(), ["HEAD /ok"]);
+}
+
+#[tokio::test]
+async fn reports_what_each_link_answers() {
+    let harness = Harness::start().await;
+    let site = Site::start().await;
+    let closed = free_port();
+    let at = |path: &str| format!("http://127.0.0.1:{}{path}", site.port);
+    let urls = [
+        at("/ok"),
+        at("/ok"),
+        at("/ok#part"),
+        at("/missing"),
+        at("/no-head"),
+        at("/loop"),
+        format!("http://127.0.0.1:{closed}/"),
+        "mailto:a@example.test".to_owned(),
+        "/relative".to_owned(),
+    ];
+    let html: String = urls
+        .iter()
+        .map(|u| format!("<a href='{u}'>x</a>"))
+        .collect();
+    let id = receive_html(&harness, &html).await.summary.id;
+
+    let checked = harness.core.check_links(id).await.unwrap();
+
+    let result = |url: &str| {
+        let mut found = checked.iter().filter(|checked| checked.url == url);
+        let first: Option<&CheckedLink> = found.next();
+        assert!(found.next().is_none(), "{url} has one result");
+        first.map(|checked| checked.result.clone())
+    };
+    assert_eq!(result(&at("/ok")), Some(LinkResult::Working { code: 200 }));
+    assert_eq!(result(&at("/ok#part")), result(&at("/ok")));
+    assert_eq!(
+        result(&at("/missing")),
+        Some(LinkResult::Broken { code: 404 })
+    );
+    assert_eq!(
+        result(&at("/no-head")),
+        Some(LinkResult::Working { code: 200 })
+    );
+    let reason = "more than 5 redirects".to_owned();
+    assert_eq!(
+        result(&at("/loop")),
+        Some(LinkResult::Unreachable { reason })
+    );
+    let Some(LinkResult::Unreachable { reason }) = result(&urls[6]) else {
+        panic!("{checked:?}");
+    };
+    assert!(reason.contains("refused"), "{reason}");
+    assert_eq!(result(&urls[7]), None);
+    assert_eq!(result(&urls[8]), None);
+
+    let mut requests = vec!["GET /no-head", "HEAD /missing", "HEAD /no-head", "HEAD /ok"];
+    requests.extend(["HEAD /loop"; 6]);
+    requests.sort();
+    assert_eq!(site.requests(), requests);
+}
+
+#[tokio::test]
+async fn follows_a_redirect_to_the_page() {
+    let harness = Harness::start().await;
+    let site = Site::start().await;
+    let html = format!("<a href='http://127.0.0.1:{}/moved'>x</a>", site.port);
+    let id = receive_html(&harness, &html).await.summary.id;
+
+    let checked = harness.core.check_links(id).await.unwrap();
+
+    assert_eq!(checked[0].result, LinkResult::Working { code: 200 });
+    assert_eq!(site.requests(), ["HEAD /moved", "HEAD /ok"]);
+}
+
+#[tokio::test]
+async fn gives_up_on_a_silent_link() {
+    let harness = Harness::start().await;
+    let site = Site::start().await;
+    let html = format!("<a href='http://127.0.0.1:{}/silent'>x</a>", site.port);
+    let id = receive_html(&harness, &html).await.summary.id;
+
+    // The clock jumps ahead whenever every task waits.
+    tokio::time::pause();
+    let start = Instant::now();
+    let checked = harness.core.check_links(id).await.unwrap();
+
+    assert_eq!(start.elapsed().as_secs_f64().round(), 10.0);
+    let reason = "no reply within 10 seconds".to_owned();
+    assert_eq!(checked[0].result, LinkResult::Unreachable { reason });
 }

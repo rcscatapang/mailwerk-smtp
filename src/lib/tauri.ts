@@ -95,7 +95,19 @@ export interface Message extends MessageSummary {
   html: string | null;
   headers: Header[];
   attachments: Attachment[];
+  links: Link[];
 }
+
+export interface Link {
+  /** Empty when the link has no text. */
+  text: string;
+  url: string;
+}
+
+export type LinkResult =
+  | { status: "working"; code: number }
+  | { status: "broken"; code: number }
+  | { status: "unreachable"; reason: string };
 
 export interface Attachment {
   /** Identifies the part within its message. */
@@ -114,6 +126,13 @@ export type ServerState =
   | { status: "listening"; port: number }
   | { status: "portTaken"; port: number; app: string | null }
   | { status: "failed"; port: number; reason: string };
+
+/** Requests every web link of the message. Other links have no result. */
+export function checkLinks(
+  id: number,
+): Promise<{ url: string; result: LinkResult }[]> {
+  return invoke("check_links", { id });
+}
 
 /** Asks where to save the message as an `.eml` file. */
 export function saveMessage(id: number): Promise<void> {
