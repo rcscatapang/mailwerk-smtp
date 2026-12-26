@@ -229,7 +229,9 @@ fn hold_port() -> (std::net::TcpListener, u16) {
     (listener, port)
 }
 
-/// A dropped core closes its port on the runtime's next turn.
+/// Call this before using a port again. A dropped core closes its port on the
+/// runtime's next turn, and the `lsof` that another test starts can hold a copy
+/// of this process's sockets for a moment.
 async fn wait_until_closed(port: u16) {
     timeout(REPLY_TIMEOUT, async {
         while TcpStream::connect(("127.0.0.1", port)).await.is_ok() {
@@ -562,6 +564,7 @@ async fn retries_a_port_after_the_other_app_quits() {
     assert_taken(&core.change_port(port).await.unwrap(), port);
 
     drop(other_app);
+    wait_until_closed(port).await;
     let state = core.change_port(port).await.unwrap();
 
     assert_eq!(state, ServerState::Listening { port });
