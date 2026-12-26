@@ -145,6 +145,8 @@ export interface Message extends MessageSummary {
   headers: Header[];
   attachments: Attachment[];
   links: Link[];
+  /** `null` for mail stored before Mailwerk kept it. */
+  conversation: string | null;
 }
 
 export interface Link {
@@ -169,6 +171,28 @@ export interface Attachment {
 export interface Header {
   name: string;
   value: string;
+}
+
+/** A message that an app tried to send and Mailwerk could not keep. */
+export interface FailedSend {
+  failedAt: string;
+  /** `null` when the app did not log in. */
+  username: string | null;
+  reason: string;
+  conversation: string;
+}
+
+/** Newest first. Empty after a restart. */
+export function listFailedSends(): Promise<FailedSend[]> {
+  return invoke<FailedSend[]>("list_failed_sends");
+}
+
+export function clearFailedSends(): Promise<void> {
+  return invoke("clear_failed_sends");
+}
+
+export function onFailedSendsChanged(handler: () => void): Promise<UnlistenFn> {
+  return listen("failed-sends-changed", handler);
 }
 
 export type ServerState =

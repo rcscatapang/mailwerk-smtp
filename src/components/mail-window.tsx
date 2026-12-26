@@ -9,6 +9,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Settings } from "lucide-react";
 import { ConnectProject } from "@/components/connect-project";
+import { FailedSends } from "@/components/failed-sends";
 import { ListHeader } from "@/components/list-header";
 import { MailboxList } from "@/components/mailbox-list";
 import { MESSAGE_LIST_ID, MessageList } from "@/components/message-list";
@@ -309,6 +310,7 @@ export function MailWindow({ onShowAbout }: { onShowAbout: () => void }) {
       />
       <div className="flex min-w-0 flex-1 flex-col">
         <ServerProblem />
+        <FailedSends />
         <div className="flex min-h-0 flex-1">
           {mailboxes.data?.length === 0 ? (
             <FirstRun />

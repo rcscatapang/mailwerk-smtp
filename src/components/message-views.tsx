@@ -34,6 +34,8 @@ function hasContent(message: Message, view: View): boolean {
       return message.headers.length > 0;
     case "raw":
       return true;
+    case "smtp":
+      return message.conversation !== null;
     case "links":
       return message.links.length > 0;
   }
@@ -159,6 +161,13 @@ function ViewContent({ message, view, device }: ViewContentProps) {
       return <RawSource id={message.id} />;
     case "links":
       return <LinksView message={message} />;
+    case "smtp":
+      return (
+        <SourceText
+          label="SMTP conversation"
+          text={message.conversation ?? ""}
+        />
+      );
   }
 }
 

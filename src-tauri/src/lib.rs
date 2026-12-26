@@ -32,13 +32,14 @@ use tauri_plugin_autostart::ManagerExt;
 use tokio::sync::mpsc::UnboundedSender;
 
 use app_core::{
-    AgentAccess, Appearance, CheckedLink, Core, EventSink, Mailbox, Message, MessageSummary,
-    ServerState, Settings, DEFAULT_AGENT_PORT, DEFAULT_PORT,
+    AgentAccess, Appearance, CheckedLink, Core, EventSink, FailedSend, Mailbox, Message,
+    MessageSummary, ServerState, Settings, DEFAULT_AGENT_PORT, DEFAULT_PORT,
 };
 
 const MESSAGE_STORED_EVENT: &str = "message-stored";
 const MESSAGES_CHANGED_EVENT: &str = "messages-changed";
 const SERVER_STATE_EVENT: &str = "server-state-changed";
+const FAILED_SENDS_EVENT: &str = "failed-sends-changed";
 const SETTINGS_EVENT: &str = "settings-changed";
 
 const MESSAGE_GONE: &str = "This message was deleted.";
@@ -75,6 +76,10 @@ impl EventSink for AppEvents {
     fn server_state_changed(&self, state: &ServerState) {
         self.emit(SERVER_STATE_EVENT, state);
         tray::refresh(&self.app);
+    }
+
+    fn failed_sends_changed(&self) {
+        self.emit(FAILED_SENDS_EVENT, &());
     }
 
     fn settings_changed(&self, settings: &Settings) {
@@ -119,6 +124,17 @@ fn open_message(core: State<Core>, id: i64) -> Result<Option<Message>, String> {
 #[tauri::command]
 fn get_server_state(core: State<Core>) -> ServerState {
     core.server_state()
+}
+
+/// Newest first. Empty after a restart.
+#[tauri::command]
+fn list_failed_sends(core: State<Core>) -> Vec<FailedSend> {
+    core.failed_sends()
+}
+
+#[tauri::command]
+fn clear_failed_sends(core: State<Core>) {
+    core.clear_failed_sends();
 }
 
 #[tauri::command(async)]
@@ -336,6 +352,8 @@ pub fn run() {
             clear_mailbox,
             delete_mailbox,
             get_server_state,
+            list_failed_sends,
+            clear_failed_sends,
             change_port,
             get_agent_access,
             set_agent_access,

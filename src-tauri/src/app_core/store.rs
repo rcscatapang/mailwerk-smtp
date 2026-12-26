@@ -98,6 +98,10 @@ const MIGRATIONS: &[&str] = &[
     ALTER TABLE new_mailboxes RENAME TO mailboxes;
     UPDATE mailboxes SET name = 'No project' WHERE name_key = 'no project';
     ",
+    // Stays empty for mail stored before this version.
+    "
+    ALTER TABLE messages ADD COLUMN conversation TEXT;
+    ",
 ];
 
 const SELECT_SUMMARY: &str = "
@@ -113,6 +117,8 @@ pub struct ReceivedMessage {
     pub envelope_from: String,
     pub envelope_to: Vec<String>,
     pub raw: Vec<u8>,
+    /// What the app and the server said, one line each.
+    pub conversation: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -208,6 +214,9 @@ pub struct Message {
     pub headers: Vec<Header>,
     pub attachments: Vec<Attachment>,
     pub links: Vec<Link>,
+    /// What the app and the server said, one line each. `None` for mail stored
+    /// before Mailwerk kept it.
+    pub conversation: Option<String>,
 }
 
 /// How agents connect. Kept while agent access is off, so that turning it on
@@ -253,8 +262,9 @@ impl Store {
         let (mailbox_id, mailbox) = find_or_create_mailbox(&tx, mailbox)?;
         tx.execute(
             "INSERT INTO messages
-               (mailbox_id, received_at, size, envelope_from, envelope_to, sender, subject)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+               (mailbox_id, received_at, size, envelope_from, envelope_to, sender, subject,
+                conversation)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             params![
                 mailbox_id,
                 received_at,
@@ -263,6 +273,7 @@ impl Store {
                 message.envelope_to.join("\n"),
                 sender,
                 subject,
+                message.conversation,
             ],
         )?;
         let id = tx.last_insert_rowid();
@@ -463,14 +474,15 @@ impl Store {
         else {
             return Ok(None);
         };
-        let (envelope_from, raw): (String, Vec<u8>) = conn.query_row(
-            "SELECT messages.envelope_from, message_sources.raw
+        let (envelope_from, conversation, raw): (String, Option<String>, Vec<u8>) = conn
+            .query_row(
+                "SELECT messages.envelope_from, messages.conversation, message_sources.raw
              FROM messages
              JOIN message_sources ON message_sources.message_id = messages.id
              WHERE messages.id = ?1",
-            [id],
-            |row| Ok((row.get(0)?, row.get(1)?)),
-        )?;
+                [id],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )?;
         drop(conn);
 
         let content = Content::parse(&raw);
@@ -485,6 +497,7 @@ impl Store {
             envelope_from,
             hidden_recipients,
             links: links::list(content.html.as_deref(), content.text.as_deref()),
+            conversation,
             message_id: content.message_id,
             size: raw.len(),
             text: content.text,

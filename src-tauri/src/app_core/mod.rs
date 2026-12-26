@@ -4,6 +4,7 @@
 //! Nothing in here knows about Tauri. The shell passes in an [`EventSink`] and
 //! calls the methods on [`Core`].
 
+mod failed_sends;
 mod file_name;
 mod links;
 mod mcp;
@@ -35,6 +36,8 @@ use tokio::{
     time::timeout,
 };
 
+pub use failed_sends::FailedSend;
+use failed_sends::FailedSends;
 pub use links::{CheckedLink, Link, LinkResult};
 pub use mime::{Attachment, Header};
 pub use preview::{Resource, SCHEME as PREVIEW_SCHEME};
@@ -88,6 +91,7 @@ pub trait EventSink: Send + Sync + 'static {
     /// Mailboxes or messages were changed or removed.
     fn messages_changed(&self);
     fn server_state_changed(&self, state: &ServerState);
+    fn failed_sends_changed(&self);
     fn settings_changed(&self, settings: &Settings);
 }
 
@@ -136,6 +140,7 @@ pub struct File {
 /// Dropping the core stops the server from accepting connections.
 pub struct Core {
     store: Arc<Store>,
+    failed_sends: Arc<FailedSends>,
     sink: Arc<dyn EventSink>,
     server: Mutex<Server>,
     /// Held while the port changes, so that two changes cannot overlap.
@@ -174,7 +179,8 @@ impl Core {
         std::fs::create_dir_all(data_dir)?;
         let store = Arc::new(Store::open(&data_dir.join("mail.db"))?);
         let port = store.port()?.unwrap_or(default_port);
-        let server = start_smtp(port, &store, &sink).await;
+        let failed_sends = Arc::default();
+        let server = start_smtp(port, &store, &failed_sends, &sink).await;
         let saved = store.agent_settings()?;
         let agent = if let Some(settings) = saved.filter(|settings| settings.enabled) {
             Some(start_mcp(settings.port, &store, settings.token).await)
@@ -184,6 +190,7 @@ impl Core {
 
         Ok(Self {
             store,
+            failed_sends,
             sink,
             server: Mutex::new(server),
             port_change: tokio::sync::Mutex::default(),
@@ -210,7 +217,7 @@ impl Core {
             return Ok(listening);
         }
 
-        let server = start_smtp(port, &self.store, &self.sink).await;
+        let server = start_smtp(port, &self.store, &self.failed_sends, &self.sink).await;
         if server.state != listening {
             return Ok(server.state.clone());
         }
@@ -320,6 +327,17 @@ impl Core {
             return Err(CoreError::NotListening);
         };
         test_email::send(port).await.map_err(CoreError::TestEmail)
+    }
+
+    /// The messages that apps could not send since Mailwerk started, newest
+    /// first.
+    pub fn failed_sends(&self) -> Vec<FailedSend> {
+        self.failed_sends.list()
+    }
+
+    pub fn clear_failed_sends(&self) {
+        self.failed_sends.clear();
+        self.sink.failed_sends_changed();
     }
 
     pub fn settings(&self) -> Result<Settings, CoreError> {
@@ -476,9 +494,15 @@ impl Core {
     }
 }
 
-async fn start_smtp(port: u16, store: &Arc<Store>, sink: &Arc<dyn EventSink>) -> Server {
-    let (store, sink) = (store.clone(), sink.clone());
-    Server::start(port, |listener| smtp::serve(listener, store, sink)).await
+async fn start_smtp(
+    port: u16,
+    store: &Arc<Store>,
+    failed_sends: &Arc<FailedSends>,
+    sink: &Arc<dyn EventSink>,
+) -> Server {
+    let (store, failed_sends, sink) = (store.clone(), failed_sends.clone(), sink.clone());
+    let serve = |listener| smtp::serve(listener, store, failed_sends, sink);
+    Server::start(port, serve).await
 }
 
 async fn start_mcp(port: u16, store: &Arc<Store>, token: String) -> AgentServer {

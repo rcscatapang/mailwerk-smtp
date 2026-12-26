@@ -38,6 +38,7 @@ const VIEWS: &[Command] = &[
     command("view-headers", "Headers", "Cmd+4"),
     command("view-raw", "Raw", "Cmd+5"),
     command("view-links", "Links", "Cmd+6"),
+    command("view-smtp", "SMTP", "Cmd+7"),
 ];
 
 const PREVIEW_WIDTH: &[Command] = &[command(

@@ -23,6 +23,8 @@ A macOS menubar app that catches email from local development. Your app sends to
 - An HTML preview with the remote images, web fonts, and embedded images a customer would see. Links open in your browser. A setting blocks remote content.
 - Desktop and mobile widths for the preview, so you can see an email's phone layout.
 - Text, HTML source, header, and raw source views, each with a copy button. "Details" shows every recipient, including Bcc.
+- The SMTP conversation of each message, with the login hidden.
+- The reason when an app fails to send, such as TLS being on or a message over 25 MB. These reports are cleared when Mailwerk quits.
 - A list of the links in a message. "Check links" requests each one and shows whether it works. Nothing is requested before you press it.
 - Attachments can be saved, and any message can be saved as an `.eml` file.
 - Coding agents such as Claude Code can list mailboxes, search messages, and read a message over MCP. This is off until you turn it on in Settings, which shows the command to connect Claude Code.

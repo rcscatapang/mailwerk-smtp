@@ -29,6 +29,7 @@ struct Recorder {
     messages: Mutex<Vec<MessageSummary>>,
     changes: AtomicUsize,
     server_states: Mutex<Vec<ServerState>>,
+    failed_sends: AtomicUsize,
     settings: Mutex<Vec<Settings>>,
 }
 
@@ -43,6 +44,10 @@ impl EventSink for Recorder {
 
     fn server_state_changed(&self, state: &ServerState) {
         self.server_states.lock().unwrap().push(state.clone());
+    }
+
+    fn failed_sends_changed(&self) {
+        self.failed_sends.fetch_add(1, Ordering::Relaxed);
     }
 
     fn settings_changed(&self, settings: &Settings) {
@@ -134,6 +139,19 @@ impl Harness {
     fn break_storage(&self) {
         let sql = "DROP TABLE message_sources";
         self.database().execute_batch(sql).unwrap();
+    }
+
+    /// Waits for `count` failed sends, because the server may notice one only
+    /// after the client has gone. Returns their reasons, oldest first.
+    async fn failed_sends(&self, count: usize) -> Vec<String> {
+        let wait = async {
+            while self.core.failed_sends().len() < count {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        };
+        let _ = timeout(REPLY_TIMEOUT, wait).await;
+        let failed = self.core.failed_sends().into_iter().rev();
+        failed.map(|failed| failed.reason).collect()
     }
 
     fn changes(&self) -> usize {
@@ -314,12 +332,16 @@ async fn mail_without_a_username_has_its_own_mailbox() {
     // Mail stored when this mailbox had its old name.
     let old_version = "
         UPDATE mailboxes SET name = 'Unsorted', name_key = 'unsorted';
+        ALTER TABLE messages DROP COLUMN conversation;
         DELETE FROM schema_migrations WHERE version >= 6;";
     harness.database().execute_batch(old_version).unwrap();
     let harness = harness.restart().await;
     let mut client = Client::connect(harness.port).await;
     client.send(&["a@example.test"], HELLO).await;
     assert_eq!(harness.mailboxes(), ["No project"; 4]);
+    let oldest = harness.message_ids("No project")[3];
+    let oldest = harness.core.open_message(oldest).unwrap().unwrap();
+    assert_eq!(oldest.conversation, None);
 }
 
 #[tokio::test]
@@ -454,6 +476,9 @@ async fn reports_a_storage_failure_to_the_sender() {
 
     client.start_data(&["a@example.test"]).await;
     client.expect(&format!("{HELLO}."), "451").await;
+
+    let reasons = harness.failed_sends(1).await;
+    assert!(reasons[0].starts_with("Mailwerk could not store the message: "));
 
     assert_eq!(harness.recorder.messages.lock().unwrap().len(), 0);
     assert_eq!(harness.core.list_messages(None).unwrap(), []);
@@ -712,6 +737,194 @@ async fn marks_recipients_the_headers_do_not_name() {
     let message = harness.newest();
     assert_eq!(message.summary.recipients, recipients);
     assert_eq!(message.hidden_recipients, ["cy@example.test"]);
+}
+
+#[tokio::test]
+async fn keeps_the_conversation_of_each_message_without_the_login() {
+    let harness = Harness::start().await;
+    let mut client = Client::connect(harness.port).await;
+    client.login("CLOVERLY", "secret").await;
+    client.send(&["first@example.test"], HELLO).await;
+    client.send(&["second@example.test"], HELLO).await;
+
+    let expected = format!(
+        "Mailwerk: 220 Mailwerk ready\n\
+         App: EHLO [127.0.0.1]\n\
+         Mailwerk: 250-Mailwerk\n\
+         Mailwerk: 250-8BITMIME\n\
+         Mailwerk: 250-SIZE {MAX_MESSAGE_SIZE}\n\
+         Mailwerk: 250 AUTH PLAIN LOGIN\n\
+         App: AUTH LOGIN\n\
+         Mailwerk: 334 VXNlcm5hbWU6\n\
+         App: (hidden login)\n\
+         Mailwerk: 334 UGFzc3dvcmQ6\n\
+         App: (hidden login)\n\
+         Mailwerk: 235 Logged in\n\
+         App: MAIL FROM:<app@example.test>\n\
+         Mailwerk: 250 OK\n\
+         App: RCPT TO:<second@example.test>\n\
+         Mailwerk: 250 OK\n\
+         App: DATA\n\
+         Mailwerk: 354 End with <CRLF>.<CRLF>\n\
+         App: (message of {} bytes)\n\
+         Mailwerk: 250 Stored",
+        HELLO.len()
+    );
+    assert_eq!(harness.newest().conversation, Some(expected));
+
+    let mut client = Client::connect(harness.port).await;
+    let credentials = BASE64.encode("\0CLOVERLY\0secret");
+    let command = format!("AUTH PLAIN {credentials}");
+    client.expect(&command, "235").await;
+    client.send(&["a@example.test"], HELLO).await;
+    let conversation = harness.newest().conversation.unwrap();
+    assert!(conversation.contains("App: AUTH PLAIN (hidden login)\n"));
+    assert!(!conversation.contains(&credentials));
+}
+
+#[tokio::test]
+async fn reports_mail_that_an_app_could_not_send() {
+    let harness = Harness::start().await;
+    let uses_tls = "The app asked for an encrypted connection, which Mailwerk does not offer. \
+        Turn off TLS and SSL in the app's mail settings.";
+    let mut expected = Vec::new();
+
+    let mut tls = TcpStream::connect(("127.0.0.1", harness.port))
+        .await
+        .unwrap();
+    tls.write_all(&[0x16, 0x03, 0x01, 0x02, 0x00])
+        .await
+        .unwrap();
+    expected.push(uses_tls);
+    assert_eq!(harness.failed_sends(1).await, expected);
+
+    let mut client = Client::connect(harness.port).await;
+    client.expect("STARTTLS", "502").await;
+    client.expect("QUIT", "221").await;
+    expected.push(uses_tls);
+    assert_eq!(harness.failed_sends(2).await, expected);
+
+    let mut client = Client::connect(harness.port).await;
+    client.expect("AUTH PLAIN not-base64!", "501").await;
+    drop(client);
+    expected.push("Mailwerk could not decode the username and password that the app sent.");
+    assert_eq!(harness.failed_sends(3).await, expected);
+
+    let mut client = Client::connect(harness.port).await;
+    client.expect("MAIL FROM:<app@example.test>", "250").await;
+    client.expect("DATA", "503").await;
+    drop(client);
+    expected.push("The app sent a message without a recipient.");
+    assert_eq!(harness.failed_sends(4).await, expected);
+
+    let mut client = Client::connect(harness.port).await;
+    let declared = format!("MAIL FROM:<app@example.test> SIZE={}", MAX_MESSAGE_SIZE + 1);
+    client.expect(&declared, "552").await;
+    // Reported even though the app goes on to send another message.
+    client.send(&["a@example.test"], HELLO).await;
+    let conversation = harness.newest().conversation.unwrap();
+    assert!(!conversation.contains("SIZE=26214401"));
+    expected.push("The message is larger than 25 MB.");
+    assert_eq!(harness.failed_sends(5).await, expected);
+
+    let mut client = Client::connect(harness.port).await;
+    client.login("CLOVERLY", "").await;
+    client.start_data(&["a@example.test"]).await;
+    client.write(b"Subject: Cut off\r\n\r\nHal").await;
+    drop(client);
+    expected.push("The app closed the connection before the message was complete.");
+    assert_eq!(harness.failed_sends(6).await, expected);
+    let newest = &harness.core.failed_sends()[0];
+    assert_eq!(newest.username.as_deref(), Some("CLOVERLY"));
+    assert!(newest
+        .conversation
+        .contains("App: RCPT TO:<a@example.test>"));
+
+    let mut client = Client::connect(harness.port).await;
+    client.expect("MAIL FROM:<app@example.test>", "250").await;
+    client.expect("RCPT TO:<a@example.test>", "250").await;
+    drop(client);
+    expected.push("The app closed the connection before it sent the message.");
+    assert_eq!(harness.failed_sends(7).await, expected);
+
+    assert_eq!(harness.recorder.failed_sends.load(Ordering::Relaxed), 7);
+    harness.core.clear_failed_sends();
+    assert_eq!(harness.core.failed_sends(), []);
+}
+
+#[tokio::test]
+async fn hides_a_password_sent_after_a_refused_username() {
+    let harness = Harness::start().await;
+    let mut client = Client::connect(harness.port).await;
+    let password = BASE64.encode("hunter2");
+
+    client.expect("AUTH LOGIN", "334").await;
+    client.expect("not-base64!", "501").await;
+    client.expect(&password, "500").await;
+    client.send(&["a@example.test"], HELLO).await;
+
+    let conversation = harness.newest().conversation.unwrap();
+    assert!(!conversation.contains(&password), "{conversation}");
+    assert!(conversation.contains("App: MAIL FROM:<app@example.test>"));
+}
+
+#[tokio::test]
+async fn keeps_a_limited_number_of_failed_sends_and_lines() {
+    let harness = Harness::start().await;
+    for _ in 0..25 {
+        let mut client = Client::connect(harness.port).await;
+        client.expect("STARTTLS", "502").await;
+        client.expect("QUIT", "221").await;
+    }
+    harness.failed_sends(20).await;
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert_eq!(harness.core.failed_sends().len(), 20);
+
+    let mut client = Client::connect(harness.port).await;
+    let recipients = vec!["a@example.test"; 400];
+    client.send(&recipients, HELLO).await;
+    let conversation = harness.newest().conversation.unwrap();
+    // 500 lines, the "…", and the last reply.
+    assert_eq!(conversation.lines().count(), 502);
+    let long = format!("{}@example.test", "a".repeat(2_000));
+    client.send(&[&long], HELLO).await;
+    let conversation = harness.newest().conversation.unwrap();
+    assert!(conversation.lines().all(|line| line.len() < 520));
+
+    // An app that greets again before each message.
+    for _ in 0..150 {
+        client.expect("EHLO app", "250").await;
+        client.send(&["last@example.test"], HELLO).await;
+    }
+    let conversation = harness.newest().conversation.unwrap();
+    assert!(conversation.contains("RCPT TO:<last@example.test>"));
+}
+
+/// Each connection ends before the next check, because the server reports some
+/// failures only then.
+#[tokio::test]
+async fn reports_no_failure_when_nothing_was_lost() {
+    let harness = Harness::start().await;
+
+    let probe = TcpStream::connect(("127.0.0.1", harness.port))
+        .await
+        .unwrap();
+    drop(probe);
+    let mut client = Client::connect(harness.port).await;
+    client.expect("VRFY someone", "502").await;
+    client.expect("GET / HTTP/1.1", "500").await;
+    // Checks an address without sending to it.
+    client.expect("MAIL FROM:<app@example.test>", "250").await;
+    client.expect("RCPT TO:<a@example.test>", "250").await;
+    client.expect("QUIT", "221").await;
+    // An app that sends anyway after its login is refused.
+    let mut client = Client::connect(harness.port).await;
+    client.expect("AUTH PLAIN not-base64!", "501").await;
+    client.send(&["a@example.test"], HELLO).await;
+    client.expect("QUIT", "221").await;
+
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert_eq!(harness.core.failed_sends(), []);
 }
 
 const EMBEDDED: &str = "Content-Type: multipart/related; boundary=b\r\n\r\n\
@@ -979,6 +1192,7 @@ async fn a_new_mailbox_never_gets_the_id_of_a_deleted_one() {
         INSERT INTO old SELECT id, name, name_key, 1 FROM mailboxes;
         DROP TABLE mailboxes;
         ALTER TABLE old RENAME TO mailboxes;
+        ALTER TABLE messages DROP COLUMN conversation;
         DELETE FROM schema_migrations WHERE version >= 7;";
     harness.database().execute_batch(old_version).unwrap();
     let before = harness.core.list_messages(None).unwrap();
