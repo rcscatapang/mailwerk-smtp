@@ -1,27 +1,154 @@
 From: Mailwerk <hello@example.com>
 To: You <you@example.com>
+Cc: Copy <copy@example.com>
+Reply-To: Replies <reply@example.com>
 Subject: Test email from Mailwerk
+Message-ID: <test-email@mailwerk.example.com>
 MIME-Version: 1.0
-Content-Type: multipart/alternative; boundary="mailwerk-test"
+Content-Type: multipart/mixed; boundary="mailwerk-mixed"
 
---mailwerk-test
+--mailwerk-mixed
+Content-Type: multipart/alternative; boundary="mailwerk-bodies"
+
+--mailwerk-bodies
 Content-Type: text/plain; charset=utf-8
 
-Mailwerk is catching mail.
+Hello there,
 
-This message went through the same server that your projects use.
-Its username was "Test", so it is in the Test mailbox.
---mailwerk-test
+Mailwerk is catching your mail. Here's a test email with a bit of
+everything, so you can see how your own emails will look.
+
+It's in the Test mailbox because it was sent with the username "Test".
+Your projects get their own mailbox the same way.
+
+TEXT
+You can check bold, italic, and code, plus special characters
+like é ñ ü € 日本語.
+
+LIST
+- First item
+- Second item
+
+TABLE
+Row      Amount
+First    10.00
+Second   20.50
+
+LINKS
+Open the Links view and press "Check links" to test these.
+Working link: https://example.com
+Broken link: https://broken.invalid
+Email link: hello@example.com
+
+There are also two files attached, and a Bcc recipient that you can
+see under Details.
+
+Happy testing,
+Mailwerk 🙂
+--mailwerk-bodies
+Content-Type: multipart/related; boundary="mailwerk-html"
+
+--mailwerk-html
 Content-Type: text/html; charset=utf-8
 
 <!DOCTYPE html>
 <html>
-  <body style="margin: 0; padding: 32px; background: #f4f4f5; font-family: -apple-system, sans-serif; color: #18181b">
-    <div style="max-width: 480px; margin: 0 auto; padding: 32px; background: #ffffff; border-radius: 8px">
-      <h1 style="margin: 0 0 16px; font-size: 20px">Mailwerk is catching mail</h1>
-      <p style="margin: 0 0 12px; line-height: 1.5">This message went through the same server that your projects use.</p>
-      <p style="margin: 0; line-height: 1.5">Its username was "Test", so it is in the Test mailbox.</p>
+  <head>
+    <meta name="viewport" content="width=device-width">
+    <style>
+      body { margin: 0; padding: 32px; background: #f4f4f5; font-family: -apple-system, sans-serif; line-height: 1.5; color: #18181b }
+      h2 { margin: 24px 0 8px; font-size: 16px }
+      p { margin: 0 0 12px }
+      table { width: 100%; border-collapse: collapse }
+      th, td { padding: 8px 0; border-bottom: 1px solid #e4e4e7; text-align: left }
+      .card { max-width: 560px; margin: 0 auto; padding: 32px; background: #ffffff; border-radius: 8px }
+      .column { display: inline-block; box-sizing: border-box; width: 49%; padding: 12px; background: #f4f4f5 }
+      .button { display: inline-block; padding: 8px 16px; background: #18181b; border-radius: 6px; margin-right: 8px; color: #ffffff; text-decoration: none }
+      @media (max-width: 480px) {
+        body { padding: 12px }
+        .card { padding: 20px }
+        .column { display: block; width: 100%; margin-bottom: 8px }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <p>Hello there,</p>
+      <p>Mailwerk is catching your mail. Here's a test email with a bit of everything, so you can see how your own emails will look.</p>
+      <p>It's in the Test mailbox because it was sent with the username "Test". Your projects get their own mailbox the same way.</p>
+
+      <h2>Text</h2>
+      <p>You can check <strong>bold</strong>, <em>italic</em>, and <code>code</code>, plus special characters like é ñ ü € 日本語.</p>
+
+      <h2>List</h2>
+      <ul>
+        <li>First item</li>
+        <li>Second item</li>
+      </ul>
+
+      <h2>Table</h2>
+      <table>
+        <tr><th>Row</th><th>Amount</th></tr>
+        <tr><td>First</td><td>10.00</td></tr>
+        <tr><td>Second</td><td>20.50</td></tr>
+      </table>
+
+      <h2>Columns</h2>
+      <p>These sit side by side on desktop and stack on mobile.</p>
+      <div class="column">Left column</div>
+      <div class="column">Right column</div>
+
+      <h2>Image</h2>
+      <p>This one is embedded in the email.</p>
+      <img src="cid:image" alt="Four bars in shades of blue" width="240" height="60">
+
+      <h2>Links</h2>
+      <p>Open the Links view and press "Check links" to test these.</p>
+      <p>
+        <a class="button" href="https://example.com">Working link</a>
+        <a href="https://broken.invalid">Broken link</a> &nbsp;
+        <a href="mailto:hello@example.com">Email link</a>
+      </p>
+
+      <p>There are also two files attached, and a Bcc recipient that you can see under Details.</p>
+      <p>Happy testing,<br>Mailwerk 🙂</p>
     </div>
   </body>
 </html>
---mailwerk-test--
+--mailwerk-html
+Content-Type: image/png
+Content-Transfer-Encoding: base64
+Content-ID: <image>
+Content-Disposition: inline; filename="image.png"
+
+iVBORw0KGgoAAAANSUhEUgAAAPAAAAA8CAIAAADXHaAKAAABAklEQVR42u3SQQkAIRAAQPsYygKm
+sYUtrHHc1wq+BDHHysBEmPTPE04fO5zaVji5fOEkoYUWWmihhRZaaKGFFlpooYUWWmihhRZaaKGF
+FlpooYUWWmihhRZaaKGFFlpooYUWWmihhRZaaKGFFlpooYUWWmihhRZaaKGFFlpooYUWWmihhRZa
+aKGFFlpooYUWWmihhRZaaKGFFlpooYUWWmihhRZaaKGFFlpooYUWWmihhRZaaKGFFlpooYUWWmih
+hRZaaKGFFlpooYUWWmihhRZaaKGFFlpooYUWWmihhRZaaKGFFlpooYUWWmihhRZaaKGFFlpooYUW
+WmihhRZa6PdDX6mrEGoTjby3AAAAAElFTkSuQmCC
+--mailwerk-html--
+--mailwerk-bodies--
+--mailwerk-mixed
+Content-Type: application/pdf
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="test.pdf"
+
+JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2Jq
+CjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2Jq
+CjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA2MTIg
+NzkyXSAvQ29udGVudHMgNCAwIFIgL1Jlc291cmNlcyA8PCAvRm9udCA8PCAvRjEgNSAwIFIgPj4g
+Pj4gPj4KZW5kb2JqCjQgMCBvYmoKPDwgL0xlbmd0aCA1MyA+PgpzdHJlYW0KQlQgL0YxIDI0IFRm
+IDcyIDcyMCBUZCAoVGVzdCBQREYgZnJvbSBNYWlsd2VyaykgVGogRVQKZW5kc3RyZWFtCmVuZG9i
+ago1IDAgb2JqCjw8IC9UeXBlIC9Gb250IC9TdWJ0eXBlIC9UeXBlMSAvQmFzZUZvbnQgL0hlbHZl
+dGljYSA+PgplbmRvYmoKeHJlZgowIDYKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDA5IDAw
+MDAwIG4gCjAwMDAwMDAwNTggMDAwMDAgbiAKMDAwMDAwMDExNSAwMDAwMCBuIAowMDAwMDAwMjQx
+IDAwMDAwIG4gCjAwMDAwMDAzNDQgMDAwMDAgbiAKdHJhaWxlcgo8PCAvU2l6ZSA2IC9Sb290IDEg
+MCBSID4+CnN0YXJ0eHJlZgo0MTQKJSVFT0YK
+--mailwerk-mixed
+Content-Type: text/csv; charset=utf-8
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="test.csv"
+
+aWQsbmFtZSxhbW91bnQKMSxGaXJzdCByb3csMTAuMDAKMixTZWNvbmQgcm93LDIwLjUwCg==
+--mailwerk-mixed--

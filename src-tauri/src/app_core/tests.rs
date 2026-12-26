@@ -1100,9 +1100,23 @@ async fn the_test_email_arrives_like_any_other() {
     assert_eq!(message.summary.mailbox, "Test");
     let subject = message.summary.subject.as_deref();
     assert_eq!(subject, Some("Test email from Mailwerk"));
-    assert_eq!(message.summary.recipients, ["you@example.com"]);
-    assert!(message.text.unwrap().contains("is catching mail"));
+    let recipients = ["you@example.com", "copy@example.com", "bcc@example.com"];
+    assert_eq!(message.summary.recipients, recipients);
+    assert_eq!(message.hidden_recipients, ["bcc@example.com"]);
+    assert!(message.text.unwrap().contains("is catching your mail"));
     assert!(message.html.unwrap().contains("</html>"));
+    let links: Vec<_> = message.links.iter().map(|link| &link.url).collect();
+    let urls = [
+        "https://example.com",
+        "https://broken.invalid",
+        "mailto:hello@example.com",
+    ];
+    assert_eq!(links, urls);
+    let files: Vec<_> = message.attachments.iter().map(|file| &file.name).collect();
+    assert_eq!(files, ["test.pdf", "test.csv"]);
+    let preview = harness.core.preview_document(message.summary.id).unwrap();
+    let preview = String::from_utf8(preview.unwrap().body).unwrap();
+    assert!(preview.contains(r#"<img src="part/"#));
     assert_eq!(harness.recorder.messages.lock().unwrap().len(), 1);
 }
 

@@ -16,6 +16,9 @@ const TIMEOUT: Duration = Duration::from_secs(10);
 /// Names the mailbox that the test email goes to.
 const USERNAME: &str = "Test";
 
+/// The message does not name the last one, so it shows as Bcc.
+const RECIPIENTS: [&str; 3] = ["you@example.com", "copy@example.com", "bcc@example.com"];
+
 const MESSAGE: &str = include_str!("test_email.eml");
 
 pub async fn send(port: u16) -> io::Result<()> {
@@ -31,7 +34,9 @@ async fn talk(port: u16) -> io::Result<()> {
     command(&mut stream, "EHLO localhost", "250").await?;
     command(&mut stream, &format!("AUTH PLAIN {credentials}"), "235").await?;
     command(&mut stream, "MAIL FROM:<hello@example.com>", "250").await?;
-    command(&mut stream, "RCPT TO:<you@example.com>", "250").await?;
+    for recipient in RECIPIENTS {
+        command(&mut stream, &format!("RCPT TO:<{recipient}>"), "250").await?;
+    }
     command(&mut stream, "DATA", "354").await?;
     command(&mut stream, &format!("{message}\r\n."), "250").await?;
     command(&mut stream, "QUIT", "221").await
