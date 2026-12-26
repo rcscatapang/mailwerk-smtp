@@ -15,7 +15,6 @@ path = "src/main.rs"
 [lib]
 # The `_lib` suffix keeps the lib name distinct from the bin name (Windows linker quirk).
 name = "mailwerk_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -45,3 +44,7 @@ getrandom = "0.4"
 [dev-dependencies]
 tempfile = "3"
 tokio = { version = "1", features = ["test-util"] }
+
+[profile.dev]
+# Keeps file and line numbers in backtraces, and leaves out the variable data that only a debugger reads.
+debug = "line-tables-only"
