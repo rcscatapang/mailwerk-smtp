@@ -154,13 +154,18 @@ fn in_text(text: &str) -> Vec<Link> {
 /// link has the matching "(".
 fn without_punctuation(url: &str) -> &str {
     let mut url = url;
+    let opened = url.matches('(').count();
+    let mut closed = url.matches(')').count();
     while let Some(last) = url.chars().last() {
         let is_punctuation = match last {
-            ')' => url.matches(')').count() > url.matches('(').count(),
+            ')' => closed > opened,
             _ => matches!(last, '.' | ',' | ';' | ':' | '!' | '?' | '\'' | ']' | '*'),
         };
         if !is_punctuation {
             break;
+        }
+        if last == ')' {
+            closed -= 1;
         }
         url = &url[..url.len() - last.len_utf8()];
     }

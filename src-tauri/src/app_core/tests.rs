@@ -1377,3 +1377,18 @@ async fn gives_up_on_a_silent_link() {
     let reason = "no reply within 10 seconds".to_owned();
     assert_eq!(checked[0].result, LinkResult::Unreachable { reason });
 }
+
+#[tokio::test]
+async fn a_link_with_many_brackets_is_read_quickly() {
+    let harness = Harness::start().await;
+    let brackets = format!("{}\r\n", ")".repeat(40_000));
+    let mut client = Client::connect(harness.port).await;
+    let sent = format!("Subject: Hi\r\n\r\nhttp://a.test/(b){brackets}");
+    client.send(&["a@example.test"], &sent).await;
+
+    let start = Instant::now();
+    let message = harness.newest();
+
+    assert_eq!(links(&message), [("", "http://a.test/(b)")]);
+    assert!(start.elapsed() < Duration::from_secs(2));
+}
