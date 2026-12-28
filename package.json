@@ -10,7 +10,8 @@
     "test": "node --test \"src/**/*.test.ts\"",
     "preview": "vite preview",
     "tauri": "tauri",
-    "update-client-support": "node scripts/update-client-support.js"
+    "update-client-support": "node scripts/update-client-support.js",
+    "update-notices": "node scripts/update-notices.js"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.62.0",
