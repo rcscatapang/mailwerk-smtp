@@ -346,6 +346,27 @@ async fn mail_without_a_username_has_its_own_mailbox() {
 }
 
 #[tokio::test]
+async fn a_web_page_cannot_send_mail() {
+    let harness = Harness::start().await;
+    let commands = "EHLO app\r\nMAIL FROM:<a@example.test>\r\nRCPT TO:<b@example.test>\r\n\
+                    DATA\r\nSubject: Fake\r\n\r\nHi\r\n.\r\nQUIT\r\n";
+
+    for request in ["POST / HTTP/1.1", "GET / HTTP/1.0"] {
+        let address = ("127.0.0.1", harness.port);
+        let mut page = TcpStream::connect(address).await.unwrap();
+        let request = format!("{request}\r\nHost: 127.0.0.1\r\n\r\n{commands}");
+        page.write_all(request.as_bytes()).await.unwrap();
+        // An error is fine too: the server may close with commands unread.
+        let mut replies = Vec::new();
+        let read = page.read_to_end(&mut replies);
+        let _ = timeout(REPLY_TIMEOUT, read).await.expect("still open");
+    }
+
+    assert_eq!(harness.core.list_messages(None).unwrap(), []);
+    assert_eq!(harness.core.failed_sends(), []);
+}
+
+#[tokio::test]
 async fn offers_login_but_not_tls() {
     let harness = Harness::start().await;
     let mut client = Client::connect(harness.port).await;
@@ -936,7 +957,7 @@ async fn reports_no_failure_when_nothing_was_lost() {
     drop(probe);
     let mut client = Client::connect(harness.port).await;
     client.expect("VRFY someone", "502").await;
-    client.expect("GET / HTTP/1.1", "500").await;
+    client.expect("PING someone", "500").await;
     // Checks an address without sending to it.
     client.expect("MAIL FROM:<app@example.test>", "250").await;
     client.expect("RCPT TO:<a@example.test>", "250").await;
@@ -1000,6 +1021,26 @@ async fn preview_follows_the_frame_only_for_an_email_with_light_and_dark_styles(
         let overrides = preview.contains(":root{color-scheme:dark!important}");
         assert_eq!(overrides, follows, "{html}");
     }
+}
+
+#[tokio::test]
+async fn preview_has_no_link_tags_when_remote_content_is_off() {
+    let harness = Harness::start().await;
+    let mut client = Client::connect(harness.port).await;
+    let html = "<p>É</p><link rel=preconnect href=//a.test><LINK rel=preconnect href=//b.test>é";
+    let message = format!("Content-Type: text/html; charset=utf-8\r\n\r\n{html}\r\n");
+    client.send(&["a@example.test"], &message).await;
+    let preview = || String::from_utf8(harness.preview().body).unwrap();
+    assert_eq!(preview().trim_end(), html);
+
+    let settings = Settings {
+        remote_content: false,
+        ..harness.core.settings().unwrap()
+    };
+    harness.core.update_settings(&settings).unwrap();
+
+    let without_links = html.replace("<link", "<meta").replace("<LINK", "<meta");
+    assert_eq!(preview().trim_end(), without_links);
 }
 
 #[tokio::test]

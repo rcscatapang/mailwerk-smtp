@@ -35,6 +35,9 @@ pub fn document(raw: &[u8], remote_content: bool) -> Option<Resource> {
             html = html.replace(&link, &format!("part/{index}"));
         }
     }
+    if !remote_content {
+        html = without_link_tags(&html);
+    }
     if supports_both_schemes(&html) {
         // At the end, because a style before the doctype changes the layout.
         html.push_str(FOLLOW_FRAME_SCHEME);
@@ -44,6 +47,22 @@ pub fn document(raw: &[u8], remote_content: bool) -> Option<Resource> {
         policy: policy(remote_content),
         body: html.into_bytes(),
     })
+}
+
+/// Turns each `<link>` into a `<meta>`, which ignores its attributes. The policy
+/// blocks what a `<link>` loads, but `rel="preconnect"` still opens a connection.
+fn without_link_tags(html: &str) -> String {
+    const LINK: &str = "<link";
+    let lowercase = html.to_ascii_lowercase();
+    let mut kept = String::with_capacity(html.len());
+    let mut end = 0;
+    for (start, _) in lowercase.match_indices(LINK) {
+        kept.push_str(&html[end..start]);
+        kept.push_str("<meta");
+        end = start + LINK.len();
+    }
+    kept.push_str(&html[end..]);
+    kept
 }
 
 /// Whether a `<meta>` tag or a style declares `color-scheme: light dark`. A

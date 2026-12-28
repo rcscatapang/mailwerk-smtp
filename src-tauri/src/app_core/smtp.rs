@@ -190,6 +190,9 @@ impl Session {
         }
         loop {
             let line = self.read_line().await?;
+            if is_http_request(&line) {
+                return Ok(());
+            }
             let request = Request::parse(&mut line.iter());
             if request.is_ok() {
                 self.is_login_refused = false;
@@ -467,6 +470,13 @@ fn without_credentials(line: &[u8]) -> String {
         (Some(method), Some(_)) if is_login => format!("AUTH {method} {HIDDEN}"),
         _ => line.trim_end().to_owned(),
     }
+}
+
+/// A web page can post to this port, with SMTP commands in the body. Closing the
+/// connection at the first line of the request leaves them unread.
+fn is_http_request(line: &[u8]) -> bool {
+    let line = line.trim_ascii_end();
+    line.ends_with(b" HTTP/1.1") || line.ends_with(b" HTTP/1.0")
 }
 
 fn describe_cut(error: &io::Error) -> &'static str {
