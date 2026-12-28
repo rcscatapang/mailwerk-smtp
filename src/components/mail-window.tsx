@@ -7,7 +7,7 @@ import {
   useState,
 } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Settings } from "lucide-react";
+import { Plug, Settings } from "lucide-react";
 import { ConnectProject } from "@/components/connect-project";
 import { FailedSends } from "@/components/failed-sends";
 import { ListHeader } from "@/components/list-header";
@@ -17,7 +17,7 @@ import { MessagePane } from "@/components/message-pane";
 import { PaneDivider } from "@/components/pane-divider";
 import { ServerProblem, ServerStatus } from "@/components/server-status";
 import { DragStrip } from "@/components/drag-strip";
-import { SettingsPage } from "@/components/settings-page";
+import { SettingsPage, type SettingsSection } from "@/components/settings-page";
 import { Button } from "@/components/ui/button";
 import { useMenuCommands } from "@/hooks/use-menu-commands";
 import { useStoredState } from "@/hooks/use-stored-state";
@@ -91,7 +91,9 @@ export function MailWindow({ onShowAbout }: { onShowAbout: () => void }) {
   /** A new key empties and closes the search field. */
   const [searchKey, setSearchKey] = useState(0);
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [showSettings, setShowSettings] = useState(false);
+  /** The section that Settings opens with. `null` while it is closed. */
+  const [settingsSection, setSettingsSection] =
+    useState<SettingsSection | null>(null);
   const [, redraw] = useReducer((count: number) => count + 1, 0);
 
   // The day or the time zone may have changed since the times were drawn.
@@ -148,13 +150,13 @@ export function MailWindow({ onShowAbout }: { onShowAbout: () => void }) {
           setSelectedId(messageId);
           setSearch("");
           setSearchKey((key) => key + 1);
-          setShowSettings(false);
+          setSettingsSection(null);
         }),
       [setMailboxId],
     ),
   );
   useTauriEvent(
-    useCallback(() => onShowSettings(() => setShowSettings(true)), []),
+    useCallback(() => onShowSettings(() => setSettingsSection("general")), []),
   );
 
   useEffect(() => {
@@ -168,7 +170,7 @@ export function MailWindow({ onShowAbout }: { onShowAbout: () => void }) {
 
   useEffect(() => {
     // The list is not on screen, so its keys must not delete or open mail.
-    if (showSettings) return;
+    if (settingsSection) return;
     function onKeyDown(event: KeyboardEvent) {
       if (handlesKeys(event.target)) return;
       // Holding the key down must not empty the mailbox.
@@ -196,7 +198,7 @@ export function MailWindow({ onShowAbout }: { onShowAbout: () => void }) {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [messages.data, selectedId, showSettings, run]);
+  }, [messages.data, selectedId, settingsSection, run]);
 
   function toggleRead() {
     const message = messages.data?.find(({ id }) => id === selectedId);
@@ -220,7 +222,7 @@ export function MailWindow({ onShowAbout }: { onShowAbout: () => void }) {
     "smaller-text": () => setTextSize(stepTextSize(textSize, -1)),
     "normal-text": () => setTextSize("normal"),
     // The mail is not on screen while Settings is open.
-    ...(!showSettings && {
+    ...(!settingsSection && {
       "previous-message": () => openNearby(-1),
       "next-message": () => openNearby(1),
       "toggle-read": toggleRead,
@@ -253,16 +255,17 @@ export function MailWindow({ onShowAbout }: { onShowAbout: () => void }) {
     setSelectedId(null);
   }
 
-  if (showSettings) {
+  if (settingsSection) {
     return (
       <SettingsPage
+        initialSection={settingsSection}
         sidebarWidth={mailboxesWidth}
         textSize={textSize}
         onTextSizeChange={setTextSize}
         font={font}
         onFontChange={setFont}
         onShowAbout={onShowAbout}
-        onClose={() => setShowSettings(false)}
+        onClose={() => setSettingsSection(null)}
       />
     );
   }
@@ -290,16 +293,26 @@ export function MailWindow({ onShowAbout }: { onShowAbout: () => void }) {
         />
         <footer className="flex h-10 shrink-0 items-center justify-between gap-2 pr-2.5 pl-4 text-xs text-muted-foreground">
           <ServerStatus />
-          <Button
-            variant="ghost"
-            size="icon"
-            className="ml-auto"
-            aria-label="Settings"
-            title="Settings (⌘,)"
-            onClick={() => setShowSettings(true)}
-          >
-            <Settings aria-hidden />
-          </Button>
+          <div className="ml-auto flex shrink-0">
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Connect a project"
+              title="Connect a project"
+              onClick={() => setSettingsSection("connect")}
+            >
+              <Plug aria-hidden />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Settings"
+              title="Settings (⌘,)"
+              onClick={() => setSettingsSection("general")}
+            >
+              <Settings aria-hidden />
+            </Button>
+          </div>
         </footer>
       </aside>
       <PaneDivider

@@ -51,7 +51,11 @@ export function ListHeader({
       data-tauri-drag-region="deep"
       className="flex h-13 shrink-0 items-center gap-1 pr-3.5 pl-7"
     >
-      <h2 className="mr-auto truncate text-base font-semibold">
+      <h2
+        dir="auto"
+        className="mr-auto truncate text-base font-semibold"
+        title={mailboxName}
+      >
         {mailboxName}
       </h2>
       <Button

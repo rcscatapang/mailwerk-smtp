@@ -37,9 +37,9 @@ import {
 /** The largest number the core can store. */
 const MAX_MESSAGE_LIMIT = 4_294_967_295;
 
-type Section = "general" | "shortcuts" | "connect" | "agent";
+export type SettingsSection = "general" | "shortcuts" | "connect" | "agent";
 
-const SECTIONS: { id: Section; label: string; icon: ReactNode }[] = [
+const SECTIONS: { id: SettingsSection; label: string; icon: ReactNode }[] = [
   { id: "general", label: "General", icon: <SlidersHorizontal /> },
   { id: "shortcuts", label: "Shortcuts", icon: <Keyboard /> },
   { id: "connect", label: "Connect a project", icon: <Plug /> },
@@ -71,6 +71,7 @@ const FONTS: Choice<Font>[] = [
 ];
 
 interface SettingsPageProps {
+  initialSection: SettingsSection;
   sidebarWidth: number;
   textSize: TextSize;
   onTextSizeChange: (size: TextSize) => void;
@@ -82,6 +83,7 @@ interface SettingsPageProps {
 
 /** Escape closes it. */
 export function SettingsPage({
+  initialSection,
   sidebarWidth,
   textSize,
   onTextSizeChange,
@@ -90,7 +92,7 @@ export function SettingsPage({
   onShowAbout,
   onClose,
 }: SettingsPageProps) {
-  const [section, setSection] = useState<Section>("general");
+  const [section, setSection] = useState(initialSection);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {

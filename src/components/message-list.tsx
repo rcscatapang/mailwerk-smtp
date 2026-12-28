@@ -259,7 +259,9 @@ function MessageRow({
                 mailboxId={message.mailboxId}
                 name={message.mailbox}
               />
-              <span className="truncate">{message.mailbox}</span>
+              <span dir="auto" className="truncate" title={message.mailbox}>
+                {message.mailbox}
+              </span>
             </span>
           )}
         </div>

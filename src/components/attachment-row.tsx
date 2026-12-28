@@ -16,8 +16,8 @@ const NAME_END = 14;
 function FileName({ name }: { name: string }) {
   const characters = Array.from(name);
   return (
-    <span className="flex min-w-0">
-      <span className="truncate">
+    <span dir="auto" className="flex min-w-0">
+      <span className="truncate whitespace-pre">
         {characters.slice(0, -NAME_END).join("")}
       </span>
       <span className="shrink-0 whitespace-pre">

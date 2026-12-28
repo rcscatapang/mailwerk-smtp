@@ -25,7 +25,7 @@ export function ServerStatus() {
         )}
       />
       <span className="truncate">
-        {isListening ? `Listening on ${state.port}` : "Not catching mail"}
+        {isListening ? `Port ${state.port}` : "Not catching mail"}
       </span>
     </p>
   );
