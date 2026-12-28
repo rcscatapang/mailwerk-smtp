@@ -38,6 +38,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
         keys: VIEWS.map(({ shortcut }) => `⌘${shortcut}`),
       },
       { label: "Switch between desktop and mobile width", keys: ["⇧⌘M"] },
+      { label: "Turn dark mode on or off in the preview", keys: ["⇧⌘D"] },
       { label: "Larger or smaller text", keys: ["⌘=", "⌘-"] },
       { label: "Normal text", keys: ["⌘0"] },
     ],

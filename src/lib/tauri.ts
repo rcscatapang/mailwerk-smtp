@@ -76,6 +76,7 @@ export type MenuCommand =
   | "search"
   | `view-${View}`
   | "switch-preview-width"
+  | "switch-preview-scheme"
   | "larger-text"
   | "smaller-text"
   | "normal-text"

@@ -8,6 +8,14 @@ use super::mime;
 /// an inline frame would inherit the app's policy, which blocks remote images.
 pub const SCHEME: &str = "preview";
 
+/// Gives an email with light and dark styles the scheme of the preview frame.
+/// Without this, WebKit takes the default text color from the app's appearance,
+/// which can put white text on a white background.
+const FOLLOW_FRAME_SCHEME: &str = "<style>\
+    @media (prefers-color-scheme:light){:root{color-scheme:light!important}}\
+    @media (prefers-color-scheme:dark){:root{color-scheme:dark!important}}\
+    </style>";
+
 /// A document or a file, ready to be served with `policy`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Resource {
@@ -27,10 +35,27 @@ pub fn document(raw: &[u8], remote_content: bool) -> Option<Resource> {
             html = html.replace(&link, &format!("part/{index}"));
         }
     }
+    if supports_both_schemes(&html) {
+        // At the end, because a style before the doctype changes the layout.
+        html.push_str(FOLLOW_FRAME_SCHEME);
+    }
     Some(Resource {
         content_type: "text/html; charset=utf-8".to_owned(),
         policy: policy(remote_content),
         body: html.into_bytes(),
+    })
+}
+
+/// Whether a `<meta>` tag or a style declares `color-scheme: light dark`. A
+/// `prefers-color-scheme` query alone does not change the default colors.
+fn supports_both_schemes(html: &str) -> bool {
+    let html = html.to_lowercase();
+    // Each piece is at most one tag or one CSS declaration.
+    html.split(['<', '>', '{', '}', ';']).any(|piece| {
+        let mut words = piece.split(|c: char| !c.is_alphanumeric() && c != '-');
+        words.any(|word| word == "color-scheme")
+            && piece.contains("light")
+            && piece.contains("dark")
     })
 }
 

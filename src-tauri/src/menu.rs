@@ -42,11 +42,18 @@ const VIEWS: &[Command] = &[
     command("view-smtp", "SMTP", "Cmd+8"),
 ];
 
-const PREVIEW_WIDTH: &[Command] = &[command(
-    "switch-preview-width",
-    "Switch Preview Width",
-    "Cmd+Shift+M",
-)];
+const PREVIEW: &[Command] = &[
+    command(
+        "switch-preview-width",
+        "Switch Preview Width",
+        "Cmd+Shift+M",
+    ),
+    command(
+        "switch-preview-scheme",
+        "Switch Preview Dark Mode",
+        "Cmd+Shift+D",
+    ),
+];
 
 const TEXT_SIZE: &[Command] = &[
     command("larger-text", "Larger Text", "Cmd+="),
@@ -68,7 +75,7 @@ const MESSAGE: &[Command] = &[
     command("save-message", "Save as .eml…", "Cmd+S"),
 ];
 
-const ALL: [&[Command]; 6] = [SEARCH, VIEWS, PREVIEW_WIDTH, TEXT_SIZE, MAILBOX, MESSAGE];
+const ALL: [&[Command]; 6] = [SEARCH, VIEWS, PREVIEW, TEXT_SIZE, MAILBOX, MESSAGE];
 
 /// The standard Mac menu with the app's own items added.
 pub fn create(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
@@ -91,7 +98,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
                 submenu.append(&PredefinedMenuItem::separator(app)?)?;
                 append(app, submenu, SEARCH)?;
             }
-            "View" => insert_groups(app, submenu, &[VIEWS, PREVIEW_WIDTH, TEXT_SIZE])?,
+            "View" => insert_groups(app, submenu, &[VIEWS, PREVIEW, TEXT_SIZE])?,
             _ => {}
         }
     }

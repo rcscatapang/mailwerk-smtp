@@ -55,6 +55,7 @@ Content-Type: text/html; charset=utf-8
 <html>
   <head>
     <meta name="viewport" content="width=device-width">
+    <meta name="color-scheme" content="light dark">
     <style>
       body { margin: 0; padding: 32px; background: #f4f4f5; font-family: -apple-system, sans-serif; line-height: 1.5; color: #18181b }
       h2 { margin: 24px 0 8px; font-size: 16px }
@@ -68,6 +69,13 @@ Content-Type: text/html; charset=utf-8
         body { padding: 12px }
         .card { padding: 20px }
         .column { display: block; width: 100%; margin-bottom: 8px }
+      }
+      @media (prefers-color-scheme: dark) {
+        body { background: #18181b; color: #f4f4f5 }
+        th, td { border-color: #3f3f46 }
+        .card { background: #27272a }
+        .column { background: #3f3f46 }
+        .button { background: #f4f4f5; color: #18181b }
       }
     </style>
   </head>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Monitor, Smartphone } from "lucide-react";
+import { Monitor, Moon, Smartphone } from "lucide-react";
 import { ChecksView } from "@/components/checks-view";
 import { CopyButton } from "@/components/copy-button";
 import { LinksView } from "@/components/links-view";
@@ -22,6 +22,13 @@ const DEVICES = [
 
 function isDevice(value: unknown): value is Device {
   return value === "desktop" || value === "mobile";
+}
+
+/** What `prefers-color-scheme` matches in the email. */
+type Scheme = "light" | "dark";
+
+function isScheme(value: unknown): value is Scheme {
+  return value === "light" || value === "dark";
 }
 
 function hasContent(message: Message, view: View): boolean {
@@ -51,6 +58,11 @@ export function MessageViews({ message }: { message: Message }) {
     "desktop",
     isDevice,
   );
+  const [scheme, setScheme] = useStoredState<Scheme>(
+    "preview-scheme",
+    "light",
+    isScheme,
+  );
   const available = VIEWS.filter((view) => hasContent(message, view.id));
   const currentButton = useRef<HTMLButtonElement>(null);
   const current = available.find((view) => view.id === chosen) ?? available[0];
@@ -62,6 +74,11 @@ export function MessageViews({ message }: { message: Message }) {
   function switchWidth() {
     if (current?.id !== "preview") return;
     setDevice(device === "desktop" ? "mobile" : "desktop");
+  }
+
+  function switchScheme() {
+    if (current?.id !== "preview") return;
+    setScheme(scheme === "light" ? "dark" : "light");
   }
 
   // In a narrow window the row scrolls, and a shortcut can choose a hidden view.
@@ -78,6 +95,7 @@ export function MessageViews({ message }: { message: Message }) {
   useMenuCommands({
     ...viewCommands,
     "switch-preview-width": switchWidth,
+    "switch-preview-scheme": switchScheme,
   });
 
   return (
@@ -108,25 +126,34 @@ export function MessageViews({ message }: { message: Message }) {
           ))}
         </div>
         {current?.id === "preview" && (
-          <div
-            role="group"
-            aria-label="Preview width"
-            className="flex shrink-0 gap-1"
-          >
-            {DEVICES.map(({ id, label, icon: Icon }) => (
-              <Button
-                key={id}
-                variant="ghost"
-                size="icon"
-                className="aria-pressed:text-primary"
-                aria-label={label}
-                title={`${label} (⇧⌘M)`}
-                aria-pressed={id === device}
-                onClick={() => setDevice(id)}
-              >
-                <Icon aria-hidden />
-              </Button>
-            ))}
+          <div className="flex shrink-0 gap-1">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="aria-pressed:text-primary"
+              aria-label="Dark mode styles of the email"
+              title="Dark mode styles of the email (⇧⌘D)"
+              aria-pressed={scheme === "dark"}
+              onClick={switchScheme}
+            >
+              <Moon aria-hidden />
+            </Button>
+            <div role="group" aria-label="Preview width" className="flex gap-1">
+              {DEVICES.map(({ id, label, icon: Icon }) => (
+                <Button
+                  key={id}
+                  variant="ghost"
+                  size="icon"
+                  className="aria-pressed:text-primary"
+                  aria-label={label}
+                  title={`${label} (⇧⌘M)`}
+                  aria-pressed={id === device}
+                  onClick={() => setDevice(id)}
+                >
+                  <Icon aria-hidden />
+                </Button>
+              ))}
+            </div>
           </div>
         )}
       </div>
@@ -137,6 +164,7 @@ export function MessageViews({ message }: { message: Message }) {
           message={message}
           view={current?.id ?? "raw"}
           device={device}
+          scheme={scheme}
         />
       </div>
     </>
@@ -147,12 +175,13 @@ interface ViewContentProps {
   message: Message;
   view: View;
   device: Device;
+  scheme: Scheme;
 }
 
-function ViewContent({ message, view, device }: ViewContentProps) {
+function ViewContent({ message, view, device, scheme }: ViewContentProps) {
   switch (view) {
     case "preview":
-      return <Preview id={message.id} device={device} />;
+      return <Preview id={message.id} device={device} scheme={scheme} />;
     case "text":
       return <SourceText label="Text" text={message.text ?? ""} />;
     case "html":
@@ -175,7 +204,13 @@ function ViewContent({ message, view, device }: ViewContentProps) {
   }
 }
 
-function Preview({ id, device }: { id: number; device: Device }) {
+interface PreviewProps {
+  id: number;
+  device: Device;
+  scheme: Scheme;
+}
+
+function Preview({ id, device, scheme }: PreviewProps) {
   const settings = useSettings();
   if (!settings.data) return null;
 
@@ -190,7 +225,9 @@ function Preview({ id, device }: { id: number; device: Device }) {
         // `preview.rs` lets the frame open only an address with this query.
         src={`preview://localhost/${id}/?frame`}
         className={cn(
-          "h-full rounded-lg bg-white ring-1 ring-border [color-scheme:light]",
+          // `Canvas` is white or dark, as the scheme says.
+          "h-full rounded-lg bg-[Canvas] ring-1 ring-border",
+          scheme === "dark" ? "scheme-dark" : "scheme-light",
           // Pixels, because the email must not follow the app's text size.
           device === "mobile" ? "w-[375px]" : "w-full",
         )}

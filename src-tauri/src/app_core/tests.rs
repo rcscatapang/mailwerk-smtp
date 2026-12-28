@@ -975,6 +975,34 @@ async fn preview_shows_embedded_images() {
 }
 
 #[tokio::test]
+async fn preview_follows_the_frame_only_for_an_email_with_light_and_dark_styles() {
+    let harness = Harness::start().await;
+    let mut client = Client::connect(harness.port).await;
+    let cases = [
+        (r#"<meta name="color-scheme" content="light dark">"#, true),
+        (r#"<META content="dark light" name="Color-Scheme">"#, true),
+        ("<style>:root { color-scheme: light dark }</style>", true),
+        ("<p>No styles</p>", false),
+        (r#"<meta name="color-scheme" content="light">"#, false),
+        (r#"<meta name="color-scheme" content="dark">"#, false),
+        (
+            "<style>@media (prefers-color-scheme: dark) { .light { color: red } }</style>",
+            false,
+        ),
+    ];
+    for (html, follows) in cases {
+        let message = format!("Content-Type: text/html\r\n\r\n{html}\r\n");
+        client.send(&["a@example.test"], &message).await;
+
+        let preview = String::from_utf8(harness.preview().body).unwrap();
+
+        assert!(preview.starts_with(html), "{preview}");
+        let overrides = preview.contains(":root{color-scheme:dark!important}");
+        assert_eq!(overrides, follows, "{html}");
+    }
+}
+
+#[tokio::test]
 async fn preview_refuses_parts_that_are_not_embedded_in_the_message() {
     let harness = Harness::start().await;
     let mut client = Client::connect(harness.port).await;
