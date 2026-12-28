@@ -1,9 +1,12 @@
-//! Native dialogs. They block, so call them from async commands only.
+//! Native dialogs. They block, so call them from async commands only, except
+//! for [`report_failed_start`].
+
+use std::{path::Path, process::Command};
 
 use tauri::WebviewWindow;
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
-use crate::app_core::File;
+use crate::app_core::{CoreError, File};
 
 /// Asks before deleting something. `action` names the button that does it.
 pub fn confirm_deletion(
@@ -39,6 +42,27 @@ pub fn save(window: &WebviewWindow, file: &File) -> Result<bool, String> {
     std::fs::write(&path, &file.bytes)
         .map_err(|error| format!("Could not save {}: {error}", path.display()))?;
     Ok(true)
+}
+
+/// Says why Mailwerk cannot start. `osascript` shows the alert, because the
+/// dialogs of the app need its event loop, and that would let the window call
+/// commands that have no database.
+pub fn report_failed_start(error: &CoreError, data_dir: &Path) {
+    let detail = format!(
+        "Reason: {error}.\n\nYour mail is in {}. To start without it, move that file to another \
+         folder and open Mailwerk again.",
+        data_dir.join("mail.db").display()
+    );
+    let script = "on run argv
+        display alert \"Mailwerk cannot open your mail\" message (item 1 of argv) \
+        as critical buttons {\"Quit\"} default button 1
+    end run";
+    let shown = Command::new("/usr/bin/osascript")
+        .args(["-e", script, &detail])
+        .status();
+    if let Err(error) = shown {
+        eprintln!("could not show an alert: {error}");
+    }
 }
 
 pub fn count_messages(count: u32) -> String {

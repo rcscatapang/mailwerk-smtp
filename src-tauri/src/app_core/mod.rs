@@ -68,6 +68,8 @@ pub enum CoreError {
     DataFolder(#[from] io::Error),
     #[error("database error: {0}")]
     Database(#[from] rusqlite::Error),
+    #[error("a newer version of Mailwerk saved this mail. Install the latest version to open it")]
+    NewerDatabase,
     #[error("the port must be from {LOWEST_PORT} to {}", u16::MAX)]
     InvalidPort,
     #[error("a mailbox must keep at least 1 message")]

@@ -367,6 +367,20 @@ async fn a_web_page_cannot_send_mail() {
 }
 
 #[tokio::test]
+async fn refuses_a_database_from_a_newer_version() {
+    let harness = Harness::start().await;
+    let newer = "INSERT INTO schema_migrations (version) VALUES (99)";
+    harness.database().execute_batch(newer).unwrap();
+    let Harness { core, data_dir, .. } = harness;
+    drop(core);
+
+    let recorder = Arc::new(Recorder::default());
+    let result = Core::start(data_dir.path(), free_port(), free_port(), recorder).await;
+
+    assert!(matches!(result, Err(CoreError::NewerDatabase)));
+}
+
+#[tokio::test]
 async fn offers_login_but_not_tls() {
     let harness = Harness::start().await;
     let mut client = Client::connect(harness.port).await;

@@ -633,6 +633,9 @@ fn migrate(conn: &mut Connection) -> Result<(), CoreError> {
         [],
         |row| row.get(0),
     )?;
+    if applied as usize > MIGRATIONS.len() {
+        return Err(CoreError::NewerDatabase);
+    }
     for (version, sql) in (1u32..).zip(MIGRATIONS) {
         if version <= applied {
             continue;

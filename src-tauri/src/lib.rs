@@ -21,7 +21,7 @@ mod preview;
 mod tray;
 mod windows;
 
-use std::sync::Arc;
+use std::{env, error::Error, fs, path::Path, sync::Arc};
 
 use serde::Serialize;
 use tauri::{
@@ -32,7 +32,7 @@ use tauri_plugin_autostart::ManagerExt;
 use tokio::sync::mpsc::UnboundedSender;
 
 use app_core::{
-    AgentAccess, Appearance, CheckedLink, Core, EventSink, FailedSend, Mailbox, Message,
+    AgentAccess, Appearance, CheckedLink, Core, CoreError, EventSink, FailedSend, Mailbox, Message,
     MessageSummary, ServerState, Settings, DEFAULT_AGENT_PORT, DEFAULT_PORT,
 };
 
@@ -321,6 +321,34 @@ fn set_launch_at_login(app: AppHandle, enabled: bool) -> Result<bool, String> {
     get_launch_at_login(app)
 }
 
+/// The login item holds the path of the copy that created it. This points it at
+/// this copy, for an app that was moved or installed again. A dev build leaves
+/// it alone.
+fn update_login_item(app: &AppHandle) -> Result<(), Box<dyn Error>> {
+    let autolaunch = app.autolaunch();
+    if tauri::is_dev() || !autolaunch.is_enabled()? {
+        return Ok(());
+    }
+    let file = format!("Library/LaunchAgents/{}.plist", app.package_info().name);
+    let login_item = fs::read_to_string(app.path().home_dir()?.join(file))?;
+    let this_copy = env::current_exe()?.canonicalize()?;
+    if !login_item.contains(&format!("<string>{}</string>", this_copy.display())) {
+        autolaunch.enable()?;
+    }
+    Ok(())
+}
+
+fn start_core(data_dir: &Path, events: AppEvents) -> Result<(Core, Settings), CoreError> {
+    let core = tauri::async_runtime::block_on(Core::start(
+        data_dir,
+        DEFAULT_PORT,
+        DEFAULT_AGENT_PORT,
+        Arc::new(events),
+    ))?;
+    let settings = core.settings()?;
+    Ok((core, settings))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let mut app = tauri::Builder::default()
@@ -367,14 +395,20 @@ pub fn run() {
                 app: app.handle().clone(),
                 arrivals: notifications::start(app.handle())?,
             };
-            let core = tauri::async_runtime::block_on(Core::start(
-                &app.path().app_data_dir()?,
-                DEFAULT_PORT,
-                DEFAULT_AGENT_PORT,
-                Arc::new(events),
-            ))?;
-            apply_appearance(app.handle(), core.settings()?.appearance);
+            let data_dir = app.path().app_data_dir()?;
+            let (core, settings) = match start_core(&data_dir, events) {
+                Ok(started) => started,
+                Err(error) => {
+                    eprintln!("could not start: {error}");
+                    dialogs::report_failed_start(&error, &data_dir);
+                    std::process::exit(1);
+                }
+            };
+            apply_appearance(app.handle(), settings.appearance);
             app.manage(core);
+            if let Err(error) = update_login_item(app.handle()) {
+                eprintln!("could not update the login item: {error}");
+            }
 
             tray::create(app.handle())?;
             if !opened_at_login() {
@@ -406,5 +440,5 @@ pub fn run() {
 /// The login item passes [`HIDDEN_ARG`], so that starting the Mac opens no
 /// window.
 fn opened_at_login() -> bool {
-    std::env::args().any(|arg| arg == HIDDEN_ARG)
+    env::args().any(|arg| arg == HIDDEN_ARG)
 }
