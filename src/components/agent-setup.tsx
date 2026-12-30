@@ -84,7 +84,7 @@ function ReplaceToken() {
             className="mt-0.5 size-4 shrink-0 text-green-700 dark:text-green-400"
           />
           <p>
-            <strong className="font-medium">Token replaced.</strong> The old one
+            <strong className="font-semibold">Token replaced.</strong> The old one
             no longer works. For Claude Code, run the remove command above, then
             the connect command. Give other agents the new header.
           </p>
@@ -111,7 +111,7 @@ function EndpointProblem({ server }: { server: ServerState }) {
   return (
     <section className="space-y-3 rounded-lg border border-destructive/50 bg-destructive/5 p-4 text-sm">
       <p role="alert">
-        <strong className="font-medium">Agents cannot connect.</strong>{" "}
+        <strong className="font-semibold">Agents cannot connect.</strong>{" "}
         {isMailPort
           ? `Mailwerk receives mail on port ${server.port}. Use another port for agents.`
           : serverProblem(server)}{" "}

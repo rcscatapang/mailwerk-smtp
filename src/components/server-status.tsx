@@ -53,7 +53,7 @@ export function ServerProblem() {
       className="space-y-3 bg-destructive/8 p-4"
     >
       <p role="alert" className="text-sm">
-        <strong className="font-medium">Not catching mail.</strong> {problem}{" "}
+        <strong className="font-semibold">Not catching mail.</strong> {problem}{" "}
         {state.status === "portTaken" &&
           "Quit that app and try again, or use another port."}
       </p>

@@ -104,6 +104,10 @@ export function MessageViews({ message }: { message: Message }) {
         <div
           role="group"
           aria-label="View"
+          // A mouse wheel only scrolls down, and this row only scrolls sideways.
+          onWheel={(event) => {
+            if (event.deltaX === 0) event.currentTarget.scrollLeft += event.deltaY;
+          }}
           className="flex h-full min-w-0 flex-1 items-center gap-1 overflow-x-auto mask-r-from-[calc(100%-1.5rem)] pr-6 pl-2 @max-lg:gap-0 [&::-webkit-scrollbar]:hidden"
         >
           {VIEWS.map((view) => (

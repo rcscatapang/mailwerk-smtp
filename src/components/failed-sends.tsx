@@ -40,7 +40,7 @@ export function FailedSends() {
         data-tauri-drag-region="deep"
         className="flex items-center justify-between gap-4 px-4 pt-3"
       >
-        <p role="status" className="text-sm font-medium">
+        <p role="status" className="text-sm font-semibold">
           {failed.data.length === 1
             ? "Mailwerk did not get a message that an app sent."
             : `Mailwerk did not get ${failed.data.length} messages that apps sent.`}
