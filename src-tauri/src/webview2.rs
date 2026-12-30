@@ -9,7 +9,7 @@ use ::windows::{
         GetKeyState, VIRTUAL_KEY, VK_CONTROL, VK_DELETE, VK_MENU, VK_SHIFT,
     },
 };
-use tauri::{async_runtime::spawn_blocking, AppHandle, Manager, Url};
+use tauri::{async_runtime::spawn_blocking, AppHandle, Manager, Url, WebviewWindow};
 use webview2_com::{
     take_pwstr, AcceleratorKeyPressedEventHandler,
     Microsoft::Web::WebView2::Win32::{
@@ -23,7 +23,7 @@ use webview2_com::{
 
 use crate::{
     menu::{self, Keys},
-    preview, windows,
+    preview,
 };
 
 const DELETE: Keys = Keys {
@@ -33,11 +33,8 @@ const DELETE: Keys = Keys {
     key: VK_DELETE.0 as u32,
 };
 
-pub fn handle_events(app: &AppHandle) -> tauri::Result<()> {
-    let Some(window) = app.get_webview_window(windows::MAIN) else {
-        return Ok(());
-    };
-    let app = app.clone();
+pub fn handle_events(window: &WebviewWindow) -> tauri::Result<()> {
+    let app = window.app_handle().clone();
     window.with_webview(move |webview| {
         if let Err(error) = add_handlers(app, &webview.controller()) {
             eprintln!("could not handle the events of WebView2: {error}");

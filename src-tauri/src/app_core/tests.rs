@@ -1102,6 +1102,7 @@ async fn preview_policy_follows_the_remote_content_setting() {
     let settings = Settings {
         remote_content: false,
         appearance: Appearance::Light,
+        free_memory_on_close: true,
         ..harness.core.settings().unwrap()
     };
     harness.core.update_settings(&settings).unwrap();

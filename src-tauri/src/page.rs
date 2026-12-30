@@ -1,5 +1,5 @@
-//! Sends events to the page in the main window. An event waits while the
-//! page is still loading.
+//! Sends events to the page in the main window. An event waits while there is
+//! no page, or while it is still loading.
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -25,6 +25,11 @@ struct PageEvent {
 }
 
 impl Page {
+    /// The page is gone, and the next one listens to nothing yet.
+    pub fn reset(&self) {
+        *self.lock() = Listeners::default();
+    }
+
     fn lock(&self) -> MutexGuard<'_, Listeners> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }

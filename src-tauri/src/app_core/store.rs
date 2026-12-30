@@ -132,6 +132,8 @@ pub struct Settings {
     /// Whether new mail shows a notification.
     pub notifications: bool,
     pub appearance: Appearance,
+    /// Whether closing the window removes it instead of hiding it.
+    pub free_memory_on_close: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -555,6 +557,7 @@ impl Store {
             message_limit: message_limit(&conn)?,
             notifications: setting(&conn, "notifications")?.unwrap_or(true),
             appearance: setting(&conn, "appearance")?.unwrap_or_default(),
+            free_memory_on_close: setting(&conn, "free_memory_on_close")?.unwrap_or(false),
         })
     }
 
@@ -567,6 +570,7 @@ impl Store {
         save_setting(&tx, "message_limit", settings.message_limit)?;
         save_setting(&tx, "notifications", settings.notifications)?;
         save_setting(&tx, "appearance", settings.appearance)?;
+        save_setting(&tx, "free_memory_on_close", settings.free_memory_on_close)?;
         let mailbox_ids: Vec<i64> = tx
             .prepare("SELECT id FROM mailboxes")?
             .query_map([], |row| row.get(0))?

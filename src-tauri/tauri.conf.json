@@ -15,6 +15,7 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "Mailwerk",
         "width": 1200,
         "height": 760,

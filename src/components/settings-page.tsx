@@ -174,6 +174,11 @@ export function SettingsPage({
                   onChange={onFontChange}
                 />
                 <LaunchAtLogin />
+                <SettingSwitch
+                  name="freeMemoryOnClose"
+                  label="Use less memory when the window is closed"
+                  hint="Mailwerk keeps catching mail in the background. The window takes a little longer to open again."
+                />
               </SettingGroup>
               <SettingGroup title="Mail">
                 <SettingSwitch
@@ -463,7 +468,7 @@ function ConnectAgent() {
 }
 
 interface SettingSwitchProps {
-  name: "notifications" | "remoteContent";
+  name: "notifications" | "remoteContent" | "freeMemoryOnClose";
   label: string;
   hint?: string;
 }

@@ -19,6 +19,8 @@ export interface Settings {
   /** Whether new mail shows a notification. */
   notifications: boolean;
   appearance: Appearance;
+  /** Whether closing the window removes it instead of hiding it. */
+  freeMemoryOnClose: boolean;
 }
 
 export function getSettings(): Promise<Settings> {

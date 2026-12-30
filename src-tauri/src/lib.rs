@@ -2,11 +2,11 @@
 // =====================
 // This app lives in the macOS menubar or the Windows tray, not in its window:
 //
-//   - Closing the main window HIDES it (see `windows.rs`). The process
-//     keeps running.
+//   - Closing the main window HIDES it, or removes it if the user chose to free
+//     its memory (see `windows.rs`). The process keeps running.
 //   - "Quit" in the tray menu, and in the app menu of macOS (Cmd+Q) or "Exit" in
 //     the File menu of Windows, ends the process, and mail is no longer caught.
-//   - "Open" re-shows and focuses the hidden window.
+//   - "Open" shows and focuses the window, and creates it if there is none.
 //   - The Dock icon of macOS shows only while the window is open.
 //   - The login item starts the app with no window.
 //   - As a safety net, `RunEvent::ExitRequested` without an exit code (e.g. the
@@ -15,6 +15,7 @@
 
 pub mod app_core;
 mod dialogs;
+mod frame;
 mod menu;
 mod notifications;
 mod page;
@@ -27,7 +28,9 @@ mod windows;
 use std::{env, error::Error, path::Path, sync::Arc};
 
 use serde::Serialize;
-use tauri::{ipc::Response, AppHandle, Emitter, Manager, RunEvent, State, Theme, WebviewWindow};
+use tauri::{
+    ipc::Response, AppHandle, Emitter, Manager, RunEvent, State, Theme, WebviewWindow, WindowEvent,
+};
 use tauri_plugin_autostart::ManagerExt;
 use tokio::sync::mpsc::UnboundedSender;
 
@@ -85,17 +88,22 @@ impl EventSink for AppEvents {
     fn settings_changed(&self, settings: &Settings) {
         self.emit(SETTINGS_EVENT, settings);
         apply_appearance(&self.app, settings.appearance);
+        windows::set_free_memory_on_close(&self.app, settings.free_memory_on_close);
     }
 }
 
 /// Themes the title bar and dialogs, and what `prefers-color-scheme` matches in
 /// the UI.
 fn apply_appearance(app: &AppHandle, appearance: Appearance) {
-    app.set_theme(match appearance {
+    app.set_theme(theme(appearance));
+}
+
+fn theme(appearance: Appearance) -> Option<Theme> {
+    match appearance {
         Appearance::System => None,
         Appearance::Light => Some(Theme::Light),
         Appearance::Dark => Some(Theme::Dark),
-    });
+    }
 }
 
 // Commands that use the database are `async`, which runs them off the main
@@ -406,6 +414,7 @@ pub fn run() {
             move_agent_port,
             replace_agent_token
         ])
+        .manage(windows::MainWindow::default())
         .manage(page::Page::default())
         .menu(menu::create)
         .on_menu_event(menu::on_event)
@@ -430,8 +439,11 @@ pub fn run() {
             }
 
             tray::create(app.handle())?;
-            #[cfg(windows)]
-            webview2::handle_events(app.handle())?;
+            windows::set_free_memory_on_close(app.handle(), settings.free_memory_on_close);
+            // A window that opens later is ready sooner if it already exists.
+            if !opened_at_login() || !settings.free_memory_on_close {
+                windows::create_main(app.handle())?;
+            }
             if !opened_at_login() {
                 windows::show_main(app.handle());
             }
@@ -447,7 +459,6 @@ pub fn run() {
     app.run(on_run_event);
 }
 
-#[cfg_attr(windows, allow(unused_variables))]
 fn on_run_event(app: &AppHandle, event: RunEvent) {
     match event {
         // Veto implicit exits (no code = not from `app.exit`); the tray menu's
@@ -455,6 +466,11 @@ fn on_run_event(app: &AppHandle, event: RunEvent) {
         RunEvent::ExitRequested {
             code: None, api, ..
         } => api.prevent_exit(),
+        RunEvent::WindowEvent {
+            label,
+            event: WindowEvent::Destroyed,
+            ..
+        } if label == windows::MAIN => windows::on_removed(app),
         // The user opened the app again while it was running.
         #[cfg(not(windows))]
         RunEvent::Reopen {
