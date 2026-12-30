@@ -1107,7 +1107,11 @@ async fn preview_policy_follows_the_remote_content_setting() {
     harness.core.update_settings(&settings).unwrap();
     let policy = harness.preview().policy;
     assert!(always_blocks(&policy), "{policy}");
-    assert!(!policy.contains("http"), "{policy}");
+    let mut sources = policy.split([' ', ';']);
+    assert!(
+        !sources.any(|source| ["https:", "http:"].contains(&source)),
+        "{policy}"
+    );
     assert_eq!(
         *harness.recorder.settings.lock().unwrap(),
         std::slice::from_ref(&settings)

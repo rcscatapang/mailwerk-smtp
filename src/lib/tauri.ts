@@ -4,7 +4,7 @@
 // function here so components never call `invoke` with raw strings.
 
 import { getVersion } from "@tauri-apps/api/app";
-import { invoke } from "@tauri-apps/api/core";
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { View } from "@/lib/views";
 
@@ -66,6 +66,11 @@ export function onShowAbout(handler: () => void): Promise<UnlistenFn> {
 
 export function getAppVersion(): Promise<string> {
   return getVersion();
+}
+
+/** The page of an email preview. `preview.rs` lets only `?frame` stay inside. */
+export function previewAddress(id: number): string {
+  return `${convertFileSrc("", "preview")}${id}/?frame`;
 }
 
 /** Runs a change to the stored mail, and shows the error if it fails. */

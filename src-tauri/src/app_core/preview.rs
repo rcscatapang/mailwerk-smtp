@@ -8,9 +8,17 @@ use super::mime;
 /// an inline frame would inherit the app's policy, which blocks remote images.
 pub const SCHEME: &str = "preview";
 
+/// What the policy calls [`SCHEME`]. On Windows, Tauri serves a custom scheme
+/// from a web address. `tauri.windows.conf.json` has the same address.
+const SOURCE: &str = if cfg!(windows) {
+    "http://preview.localhost"
+} else {
+    "preview:"
+};
+
 /// Gives an email with light and dark styles the scheme of the preview frame.
-/// Without this, WebKit takes the default text color from the app's appearance,
-/// which can put white text on a white background.
+/// Without this, the web view takes the default text color from the app's
+/// appearance, which can put white text on a white background.
 const FOLLOW_FRAME_SCHEME: &str = "<style>\
     @media (prefers-color-scheme:light){:root{color-scheme:light!important}}\
     @media (prefers-color-scheme:dark){:root{color-scheme:dark!important}}\
@@ -106,7 +114,7 @@ fn embedded_parts(message: &Message) -> Vec<(String, usize)> {
 fn policy(remote_content: bool) -> String {
     let remote = if remote_content { " https: http:" } else { "" };
     format!(
-        "default-src 'none'; img-src {SCHEME}: data:{remote}; font-src data:{remote}; \
+        "default-src 'none'; img-src {SOURCE} data:{remote}; font-src data:{remote}; \
          style-src 'unsafe-inline'{remote}; form-action 'none'; base-uri 'none'"
     )
 }

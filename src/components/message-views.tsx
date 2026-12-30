@@ -9,7 +9,12 @@ import { Button } from "@/components/ui/button";
 import { useMenuCommands } from "@/hooks/use-menu-commands";
 import { useSettings } from "@/hooks/use-settings";
 import { useStoredState } from "@/hooks/use-stored-state";
-import { getRawSource, type Header, type Message } from "@/lib/tauri";
+import {
+  getRawSource,
+  previewAddress,
+  type Header,
+  type Message,
+} from "@/lib/tauri";
 import { cn } from "@/lib/utils";
 import { VIEWS, type View } from "@/lib/views";
 
@@ -227,7 +232,7 @@ function Preview({ id, device, scheme }: PreviewProps) {
         title="Email preview"
         sandbox="allow-popups"
         // `preview.rs` lets the frame open only an address with this query.
-        src={`preview://localhost/${id}/?frame`}
+        src={previewAddress(id)}
         className={cn(
           // `Canvas` is white or dark, as the scheme says.
           "h-full rounded-lg bg-[Canvas] ring-1 ring-border",
