@@ -238,15 +238,20 @@ fn free_port() -> u16 {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         drop(listener);
-        if std::net::TcpStream::connect(("127.0.0.1", port)).is_err() {
+        // Windows takes two seconds to refuse. An open port answers at once.
+        let address = std::net::SocketAddr::from(([127, 0, 0, 1], port));
+        let answer = std::net::TcpStream::connect_timeout(&address, Duration::from_millis(250));
+        if answer.is_err() {
             return port;
         }
     }
 }
 
-/// Holds a port on all interfaces, not only on loopback.
+/// Holds a port on all interfaces, not only on loopback. On Windows, `[::]`
+/// leaves out IPv4.
 fn hold_port() -> (std::net::TcpListener, u16) {
-    let listener = std::net::TcpListener::bind("[::]:0").unwrap();
+    let address = if cfg!(windows) { "0.0.0.0:0" } else { "[::]:0" };
+    let listener = std::net::TcpListener::bind(address).unwrap();
     let port = listener.local_addr().unwrap().port();
     (listener, port)
 }
@@ -2083,7 +2088,7 @@ async fn refuses_requests_that_an_agent_would_not_send() {
             403,
         ),
         (
-            "a page served from this Mac",
+            "a page served from this computer",
             with_token().header("Origin", "http://localhost:3000"),
             403,
         ),

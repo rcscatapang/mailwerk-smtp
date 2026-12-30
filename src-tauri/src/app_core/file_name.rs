@@ -1,7 +1,7 @@
 //! Names for saved files. A name from an email is untrusted, so none of these
 //! can point outside the folder that the user chooses.
 
-/// macOS allows 255 bytes. This leaves room for a number and an extension.
+/// macOS and Windows allow 255. This leaves room for a number and an extension.
 const MAX_BYTES: usize = 200;
 
 /// The name the email gives an attachment, or one made from its type.
@@ -21,7 +21,7 @@ pub fn for_message(subject: Option<&str>) -> String {
 }
 
 /// Adds a number to a name that is already in `taken`, ignoring case, because
-/// macOS does.
+/// macOS and Windows do.
 pub fn unique(name: String, taken: &[String]) -> String {
     let is_taken = |name: &str| {
         let name = name.to_lowercase();
@@ -46,7 +46,32 @@ fn clean(name: &str) -> String {
         .map(|c| if c == ':' { '-' } else { c })
         .collect();
     let name = name.trim().trim_start_matches('.').trim();
-    shorten(name).to_owned()
+    let name = shorten(name).to_owned();
+    #[cfg(windows)]
+    let name = for_windows(&name);
+    name
+}
+
+/// Windows refuses some characters, a dot or space at the end, and the names of
+/// old devices with any extension.
+#[cfg(any(windows, test))]
+fn for_windows(name: &str) -> String {
+    const DEVICES: [&str; 4] = ["CON", "PRN", "AUX", "NUL"];
+    /// These have one digit, such as COM1.
+    const NUMBERED_DEVICES: [&str; 2] = ["COM", "LPT"];
+
+    let name = name.replace(['<', '>', '"', '|', '?', '*'], "-");
+    let name = name.trim_end_matches(['.', ' ']);
+    let stem = name.split('.').next().unwrap_or_default().trim_end();
+    let is_in = |devices: &[&str], stem: &str| devices.iter().any(|d| d.eq_ignore_ascii_case(stem));
+    let without_digit = stem.strip_suffix(char::is_numeric);
+    let is_device =
+        is_in(&DEVICES, stem) || without_digit.is_some_and(|stem| is_in(&NUMBERED_DEVICES, stem));
+    if is_device {
+        format!("_{name}")
+    } else {
+        name.to_owned()
+    }
 }
 
 /// Keeps the end of a long name, which has the extension.
@@ -71,5 +96,29 @@ fn extension(content_type: &str) -> &'static str {
         "text/html" => ".html",
         "text/plain" => ".txt",
         _ => "",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_for_windows_have_nothing_that_it_refuses() {
+        for (name, expected) in [
+            ("Are you sure?.eml", "Are you sure-.eml"),
+            ("a<b>c|d\"e*.txt", "a-b-c-d-e-.txt"),
+            ("report. .", "report"),
+            ("CON", "_CON"),
+            ("nul.txt", "_nul.txt"),
+            ("Com1.tar.gz", "_Com1.tar.gz"),
+            ("LPT9 .txt", "_LPT9 .txt"),
+            ("COM.txt", "COM.txt"),
+            ("COM10.txt", "COM10.txt"),
+            ("CON1.txt", "CON1.txt"),
+            ("console.txt", "console.txt"),
+        ] {
+            assert_eq!(for_windows(name), expected, "{name}");
+        }
     }
 }

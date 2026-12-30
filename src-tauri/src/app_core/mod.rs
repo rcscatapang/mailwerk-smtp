@@ -60,8 +60,6 @@ const LOWEST_PORT: u16 = 1024;
 /// Loopback only, so other machines on the network cannot connect.
 const HOST: Ipv4Addr = Ipv4Addr::LOCALHOST;
 
-const PORT_CHECK_TIMEOUT: Duration = Duration::from_secs(1);
-
 #[derive(Debug, thiserror::Error)]
 pub enum CoreError {
     #[error("could not create the data folder: {0}")]
@@ -106,7 +104,7 @@ pub enum ServerState {
     Listening {
         port: u16,
     },
-    /// `app` is `None` when macOS does not say which app holds the port.
+    /// `app` is `None` when the system does not say which app holds the port.
     PortTaken {
         port: u16,
         app: Option<String>,
@@ -597,16 +595,24 @@ impl Drop for Server {
     }
 }
 
-/// Connects before binding, because binding alone does not reveal every
-/// conflict: macOS lets this listener bind beside one that listens on all
+/// Checks the port before binding, because binding alone does not reveal every
+/// conflict: the system lets this listener bind beside one that listens on all
 /// interfaces, and then sends that app's mail here.
 async fn listen(port: u16) -> io::Result<TcpListener> {
-    let refused = match timeout(PORT_CHECK_TIMEOUT, TcpStream::connect((HOST, port))).await {
-        Ok(Err(error)) => error.kind() == io::ErrorKind::ConnectionRefused,
-        _ => false,
-    };
-    if !refused {
+    if is_taken(port).await {
         return Err(io::ErrorKind::AddrInUse.into());
     }
     TcpListener::bind((HOST, port)).await
+}
+
+/// An app that listens accepts at once. A free port refuses at once on macOS,
+/// and after two seconds on Windows, so there a slow answer means it is free.
+async fn is_taken(port: u16) -> bool {
+    const LIMIT: Duration = Duration::from_millis(if cfg!(windows) { 250 } else { 1000 });
+
+    match timeout(LIMIT, TcpStream::connect((HOST, port))).await {
+        Ok(Ok(_)) => true,
+        Ok(Err(error)) => error.kind() != io::ErrorKind::ConnectionRefused,
+        Err(_) => !cfg!(windows),
+    }
 }
