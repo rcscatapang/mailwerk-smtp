@@ -12,7 +12,7 @@ const compact = new Intl.NumberFormat(undefined, {
 });
 
 /**
- * Reads the time zone of the Mac each time. A shared `Intl.DateTimeFormat`
+ * Reads the time zone of the computer each time. A shared `Intl.DateTimeFormat`
  * would keep the zone that the app started in.
  */
 function format(date: Date, options: Intl.DateTimeFormatOptions): string {

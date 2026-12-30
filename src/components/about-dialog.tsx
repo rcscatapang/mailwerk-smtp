@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { MailwerkLockup } from "@/components/mailwerk-wordmark";
+import { IS_WINDOWS } from "@/lib/platform";
 import { getAppVersion } from "@/lib/tauri";
 
 /** Opens when it mounts. Escape or a click outside closes it. */
@@ -40,7 +41,8 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
             <MailwerkLockup />
           </h2>
           <p className="text-sm text-muted-foreground">
-            Catches email from local development, in your menu bar.
+            Catches email from local development, in your{" "}
+            {IS_WINDOWS ? "system tray" : "menu bar"}.
           </p>
         </div>
         <p className="flex justify-between rounded-md bg-foreground/6 px-3 py-2 text-sm">

@@ -295,7 +295,7 @@ export function MailWindow({ onShowAbout }: { onShowAbout: () => void }) {
         style={{ width: mailboxesWidth }}
         className="flex max-w-[25%] shrink-0 flex-col pt-2"
       >
-        <DragStrip />
+        {!IS_WINDOWS && <DragStrip />}
         <MailboxList
           mailboxes={mailboxes.data ?? []}
           selectedId={mailboxId}

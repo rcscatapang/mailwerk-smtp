@@ -22,9 +22,10 @@ import { useAgentAccess, useAgentAccessChange } from "@/hooks/use-agent-access";
 import { useJustDone } from "@/hooks/use-just-done";
 import { useServerState } from "@/hooks/use-server-state";
 import { useSettings } from "@/hooks/use-settings";
+import { IS_WINDOWS } from "@/lib/platform";
 import { serverProblem } from "@/lib/server-problem";
 import { SHORTCUT_GROUPS } from "@/lib/shortcuts";
-import type { Font } from "@/lib/font";
+import { isFont, type Font } from "@/lib/font";
 import type { TextSize } from "@/lib/text-size";
 import {
   getLaunchAtLogin,
@@ -64,11 +65,12 @@ const TEXT_SIZES: Choice<TextSize>[] = [
   { value: "large", label: "Large" },
 ];
 
-const FONTS: Choice<Font>[] = [
+const ALL_FONTS: Choice<Font>[] = [
   { value: "system", label: "System" },
   { value: "rounded", label: "Rounded" },
   { value: "mono", label: "Mono" },
 ];
+const FONTS = ALL_FONTS.filter(({ value }) => isFont(value));
 
 interface SettingsPageProps {
   initialSection: SettingsSection;
@@ -109,7 +111,7 @@ export function SettingsPage({
         style={{ width: sidebarWidth }}
         className="flex max-w-[25%] min-w-max shrink-0 flex-col pt-2"
       >
-        <DragStrip />
+        {!IS_WINDOWS && <DragStrip />}
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-2 pb-2.5">
           <SidebarButton
             icon={<ChevronLeft />}
@@ -413,7 +415,11 @@ function LaunchAtLogin() {
 
   return (
     <SwitchRow
-      label="Launch Mailwerk at login"
+      label={
+        IS_WINDOWS
+          ? "Start Mailwerk when you sign in"
+          : "Launch Mailwerk at login"
+      }
       checked={enabled.data}
       disabled={change.isPending}
       onChange={(next) => change.mutate(next)}
@@ -431,7 +437,7 @@ function ConnectAgent() {
       <SettingGroup>
         <SwitchRow
           label="Let coding agents read your mail"
-          hint="Agents on this Mac can list, search, and read messages. They cannot change or delete anything."
+          hint="Agents on this computer can list, search, and read messages. They cannot change or delete anything."
           checked={access.data === undefined ? undefined : access.data !== null}
           disabled={change.isPending}
           onChange={(next) => change.mutate(next)}

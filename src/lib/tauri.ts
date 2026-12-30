@@ -8,7 +8,7 @@ import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { View } from "@/lib/views";
 
-/** `system` follows macOS. */
+/** `system` follows macOS or Windows. */
 export type Appearance = "system" | "light" | "dark";
 
 export interface Settings {

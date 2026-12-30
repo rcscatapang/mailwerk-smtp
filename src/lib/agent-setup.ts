@@ -1,3 +1,5 @@
+import { IS_WINDOWS } from "@/lib/platform";
+
 /** The address that agents connect to. */
 export function agentAddress(port: number): string {
   return `http://127.0.0.1:${port}/mcp`;
@@ -13,11 +15,13 @@ export function agentHeader(token: string): string {
  * out of project files.
  */
 export function claudeCodeCommand(port: number, token: string): string {
+  // PowerShell and Command Prompt break a line in different ways.
+  const separator = IS_WINDOWS ? " " : " \\\n  ";
   return [
     "claude mcp add --transport http --scope user mailwerk",
     agentAddress(port),
     `--header "${agentHeader(token)}"`,
-  ].join(" \\\n  ");
+  ].join(separator);
 }
 
 export const CLAUDE_CODE_REMOVE_COMMAND =
