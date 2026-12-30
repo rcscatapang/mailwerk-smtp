@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useJustDone } from "@/hooks/use-just-done";
 import { useMenuCommands } from "@/hooks/use-menu-commands";
 import { formatFullTime, formatSize, subjectText } from "@/lib/format";
+import { KEYS } from "@/lib/shortcuts";
 import { openMessage, saveMessage, type Message } from "@/lib/tauri";
 
 interface MessagePaneProps {
@@ -97,7 +98,7 @@ function MessageHeader({ message, onDelete }: MessageHeaderProps) {
           size="icon"
           className="aria-expanded:text-primary"
           aria-label="Details"
-          title={showDetails ? "Hide details (⌘I)" : "Show details (⌘I)"}
+          title={`${showDetails ? "Hide" : "Show"} details (${KEYS.toggleDetails})`}
           aria-expanded={showDetails}
           onClick={() => setShowDetails(!showDetails)}
         >
@@ -107,7 +108,7 @@ function MessageHeader({ message, onDelete }: MessageHeaderProps) {
           variant="ghost"
           size="icon"
           aria-label="Save message"
-          title="Save as .eml (⌘S)"
+          title={`Save as .eml (${KEYS.saveMessage})`}
           disabled={save.isPending}
           onClick={() => save.mutate(message.id)}
         >
@@ -119,7 +120,7 @@ function MessageHeader({ message, onDelete }: MessageHeaderProps) {
           variant="ghost"
           size="icon"
           aria-label="Delete message"
-          title="Delete message (⌫)"
+          title={`Delete message (${KEYS.deleteMessage})`}
           onClick={() => onDelete(message.id)}
         >
           <Trash2 aria-hidden />

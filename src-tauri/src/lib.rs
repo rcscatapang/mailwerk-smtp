@@ -19,6 +19,8 @@ mod menu;
 mod notifications;
 mod preview;
 mod tray;
+#[cfg(windows)]
+mod webview2;
 mod windows;
 
 use std::{env, error::Error, path::Path, sync::Arc};
@@ -425,6 +427,8 @@ pub fn run() {
             }
 
             tray::create(app.handle())?;
+            #[cfg(windows)]
+            webview2::handle_events(app.handle())?;
             if !opened_at_login() {
                 windows::show_main(app.handle());
             }

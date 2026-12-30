@@ -4,7 +4,7 @@
 
 use tauri::{AppHandle, Emitter, Manager, Window, WindowEvent};
 
-const MAIN: &str = "main";
+pub const MAIN: &str = "main";
 
 const SHOW_SETTINGS_EVENT: &str = "show-settings";
 const SHOW_ABOUT_EVENT: &str = "show-about";

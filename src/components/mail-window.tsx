@@ -26,6 +26,8 @@ import { FONT_FAMILIES, isFont, type Font } from "@/lib/font";
 import { showMailboxMenu } from "@/lib/mailbox-menu";
 import { showMessageMenu } from "@/lib/message-menu";
 import { nearestMessage } from "@/lib/nearest-message";
+import { IS_WINDOWS } from "@/lib/platform";
+import { KEYS } from "@/lib/shortcuts";
 import {
   isTextSize,
   ROOT_FONT_SIZES,
@@ -49,6 +51,8 @@ import {
 const MAILBOXES = { min: 180, max: 320 };
 /** Messages passed while an arrow key is held down stay unread. */
 const READ_AFTER_MS = 200;
+/** The delete key of a Mac reports "Backspace". */
+const DELETE_KEY = IS_WINDOWS ? "Delete" : "Backspace";
 const MESSAGES = { min: 220, max: 520 };
 
 const isNumber = (value: unknown) => typeof value === "number";
@@ -174,7 +178,7 @@ export function MailWindow({ onShowAbout }: { onShowAbout: () => void }) {
     function onKeyDown(event: KeyboardEvent) {
       if (handlesKeys(event.target)) return;
       // Holding the key down must not empty the mailbox.
-      if (event.key === "Backspace" && selectedId !== null && !event.repeat) {
+      if (event.key === DELETE_KEY && selectedId !== null && !event.repeat) {
         event.preventDefault();
         run(() => deleteMessage(selectedId));
         return;
@@ -205,6 +209,12 @@ export function MailWindow({ onShowAbout }: { onShowAbout: () => void }) {
     if (message) run(() => setRead(message.id, !message.isRead));
   }
 
+  /** `onKeyDown` handles the key while the email does not have the focus. */
+  function deleteFromEmail() {
+    if (!(document.activeElement instanceof HTMLIFrameElement)) return;
+    if (selectedId !== null) run(() => deleteMessage(selectedId));
+  }
+
   /**
    * Opens the message `step` rows below, or above when negative. Also moves the
    * focus to the list, because a clicked email keeps the arrow and Delete keys.
@@ -226,6 +236,7 @@ export function MailWindow({ onShowAbout }: { onShowAbout: () => void }) {
       "previous-message": () => openNearby(-1),
       "next-message": () => openNearby(1),
       "toggle-read": toggleRead,
+      "delete-message": deleteFromEmail,
       "mark-all-read": () => run(() => markAllRead(mailboxId)),
     }),
   });
@@ -307,7 +318,7 @@ export function MailWindow({ onShowAbout }: { onShowAbout: () => void }) {
               variant="ghost"
               size="icon"
               aria-label="Settings"
-              title="Settings (⌘,)"
+              title={`Settings (${KEYS.settings})`}
               onClick={() => setSettingsSection("general")}
             >
               <Settings aria-hidden />

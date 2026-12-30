@@ -3,6 +3,7 @@ import { Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useMenuCommands } from "@/hooks/use-menu-commands";
+import { KEYS } from "@/lib/shortcuts";
 
 /** Long enough that typing a word runs one search, not one per letter. */
 const TYPING_PAUSE_MS = 150;
@@ -49,7 +50,7 @@ export function SearchField({ initial, onSearch, onClose }: SearchFieldProps) {
         type="search"
         aria-label="Search messages"
         placeholder="Search"
-        title="Search messages (⌘F)"
+        title={`Search messages (${KEYS.search})`}
         className="pr-8 pl-7 [&::-webkit-search-cancel-button]:appearance-none"
         autoFocus={initial === ""}
         spellCheck={false}

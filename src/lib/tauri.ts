@@ -92,7 +92,9 @@ export type MenuCommand =
   | "next-message"
   | "toggle-read"
   | "toggle-details"
-  | "save-message";
+  | "save-message"
+  /** Only on Windows, where the email passes the key on. */
+  | "delete-message";
 
 /** The user chose an item in the menu bar, or pressed its shortcut. */
 export function onMenuCommand(

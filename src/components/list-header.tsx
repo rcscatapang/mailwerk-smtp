@@ -4,6 +4,7 @@ import { SearchField } from "@/components/search-field";
 import { Button } from "@/components/ui/button";
 import { useMenuCommands } from "@/hooks/use-menu-commands";
 import { showMailboxMenu } from "@/lib/mailbox-menu";
+import { KEYS } from "@/lib/shortcuts";
 import { markAllRead, type Mailbox, type RunAction } from "@/lib/tauri";
 
 interface ListHeaderProps {
@@ -62,7 +63,7 @@ export function ListHeader({
         variant="ghost"
         size="icon"
         aria-label="Search messages"
-        title="Search messages (⌘F)"
+        title={`Search messages (${KEYS.search})`}
         autoFocus={returnsFocus}
         onClick={() => setIsSearching(true)}
       >
@@ -72,7 +73,7 @@ export function ListHeader({
         variant="ghost"
         size="icon"
         aria-label="Mark all as read"
-        title="Mark all as read (⌥⌘U)"
+        title={`Mark all as read (${KEYS.markAllRead})`}
         disabled={!hasUnread}
         onClick={() => run(() => markAllRead(mailbox?.id ?? null))}
       >

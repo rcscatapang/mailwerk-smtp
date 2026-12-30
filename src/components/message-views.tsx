@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useMenuCommands } from "@/hooks/use-menu-commands";
 import { useSettings } from "@/hooks/use-settings";
 import { useStoredState } from "@/hooks/use-stored-state";
+import { KEYS, viewKeys } from "@/lib/shortcuts";
 import {
   getRawSource,
   previewAddress,
@@ -122,7 +123,7 @@ export function MessageViews({ message }: { message: Message }) {
               type="button"
               aria-pressed={view === current}
               disabled={!available.includes(view)}
-              title={`${view.label} (⌘${view.shortcut})`}
+              title={`${view.label} (${viewKeys(view)})`}
               onClick={() => setChosen(view.id)}
               className={cn(
                 "relative h-7 shrink-0 rounded-md px-2 text-sm @max-lg:px-1.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40",
@@ -141,7 +142,7 @@ export function MessageViews({ message }: { message: Message }) {
               size="icon"
               className="aria-pressed:text-primary"
               aria-label="Dark mode styles of the email"
-              title="Dark mode styles of the email (⇧⌘D)"
+              title={`Dark mode styles of the email (${KEYS.previewScheme})`}
               aria-pressed={scheme === "dark"}
               onClick={switchScheme}
             >
@@ -155,7 +156,7 @@ export function MessageViews({ message }: { message: Message }) {
                   size="icon"
                   className="aria-pressed:text-primary"
                   aria-label={label}
-                  title={`${label} (⇧⌘M)`}
+                  title={`${label} (${KEYS.previewWidth})`}
                   aria-pressed={id === device}
                   onClick={() => setDevice(id)}
                 >
