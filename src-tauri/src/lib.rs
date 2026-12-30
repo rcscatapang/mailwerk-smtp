@@ -1,13 +1,13 @@
 // Tray-first lifecycle
 // =====================
-// This app lives in the menubar/tray, not in its window:
+// This app lives in the macOS menubar or the Windows tray, not in its window:
 //
 //   - Closing the main window HIDES it (see `windows.rs`). The process
 //     keeps running.
-//   - "Quit" in the tray menu and in the app menu (Cmd+Q) ends the process, and
-//     mail is no longer caught. The tray's calls `app.exit(0)`.
+//   - "Quit" in the tray menu, and in the app menu of macOS (Cmd+Q) or "Exit" in
+//     the File menu of Windows, ends the process, and mail is no longer caught.
 //   - "Open" re-shows and focuses the hidden window.
-//   - The Dock icon shows only while the window is open.
+//   - The Dock icon of macOS shows only while the window is open.
 //   - The login item starts the app with no window.
 //   - As a safety net, `RunEvent::ExitRequested` without an exit code (e.g. the
 //     last window being destroyed) is vetoed so the process never dies silently;
@@ -21,13 +21,10 @@ mod preview;
 mod tray;
 mod windows;
 
-use std::{env, error::Error, fs, path::Path, sync::Arc};
+use std::{env, error::Error, path::Path, sync::Arc};
 
 use serde::Serialize;
-use tauri::{
-    ipc::Response, ActivationPolicy, AppHandle, Emitter, Manager, RunEvent, State, Theme,
-    WebviewWindow,
-};
+use tauri::{ipc::Response, AppHandle, Emitter, Manager, RunEvent, State, Theme, WebviewWindow};
 use tauri_plugin_autostart::ManagerExt;
 use tokio::sync::mpsc::UnboundedSender;
 
@@ -46,7 +43,7 @@ const MESSAGE_GONE: &str = "This message was deleted.";
 
 const HIDDEN_ARG: &str = "--hidden";
 
-/// Forwards core events to the window, the menubar, and the notifications.
+/// Forwards core events to the window, the tray icon, and the notifications.
 struct AppEvents {
     app: AppHandle,
     arrivals: UnboundedSender<MessageSummary>,
@@ -301,7 +298,7 @@ async fn update_settings(
     Ok(true)
 }
 
-/// macOS keeps the login item, so its state is always read from there.
+/// The system keeps the login item, so its state is always read from there.
 #[tauri::command]
 fn get_launch_at_login(app: AppHandle) -> Result<bool, String> {
     app.autolaunch().is_enabled().map_err(|e| e.to_string())
@@ -329,13 +326,25 @@ fn update_login_item(app: &AppHandle) -> Result<(), Box<dyn Error>> {
     if tauri::is_dev() || !autolaunch.is_enabled()? {
         return Ok(());
     }
-    let file = format!("Library/LaunchAgents/{}.plist", app.package_info().name);
-    let login_item = fs::read_to_string(app.path().home_dir()?.join(file))?;
-    let this_copy = env::current_exe()?.canonicalize()?;
-    if !login_item.contains(&format!("<string>{}</string>", this_copy.display())) {
+    if needs_new_login_item(app)? {
         autolaunch.enable()?;
     }
     Ok(())
+}
+
+#[cfg(not(windows))]
+fn needs_new_login_item(app: &AppHandle) -> Result<bool, Box<dyn Error>> {
+    let file = format!("Library/LaunchAgents/{}.plist", app.package_info().name);
+    let login_item = std::fs::read_to_string(app.path().home_dir()?.join(file))?;
+    let this_copy = env::current_exe()?.canonicalize()?;
+    Ok(!login_item.contains(&format!("<string>{}</string>", this_copy.display())))
+}
+
+/// macOS shows a message for each new login item. Windows shows none, so this
+/// does not compare the paths.
+#[cfg(windows)]
+fn needs_new_login_item(_: &AppHandle) -> Result<bool, Box<dyn Error>> {
+    Ok(true)
 }
 
 fn start_core(data_dir: &Path, events: AppEvents) -> Result<(Core, Settings), CoreError> {
@@ -351,7 +360,12 @@ fn start_core(data_dir: &Path, events: AppEvents) -> Result<(Core, Settings), Co
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let mut app = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // Before the other plugins, so that a second copy starts none of them.
+    #[cfg(windows)]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(on_second_copy));
+    #[cfg_attr(windows, allow(unused_mut))]
+    let mut app = builder
         .plugin(
             tauri_plugin_autostart::Builder::new()
                 .arg(HIDDEN_ARG)
@@ -419,25 +433,41 @@ pub fn run() {
         .on_window_event(windows::on_event)
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
+    #[cfg(not(windows))]
     if opened_at_login() {
-        app.set_activation_policy(ActivationPolicy::Accessory);
+        app.set_activation_policy(tauri::ActivationPolicy::Accessory);
     }
-    app.run(|app, event| match event {
+    app.run(on_run_event);
+}
+
+#[cfg_attr(windows, allow(unused_variables))]
+fn on_run_event(app: &AppHandle, event: RunEvent) {
+    match event {
         // Veto implicit exits (no code = not from `app.exit`); the tray menu's
         // Quit passes an explicit code and is allowed through.
         RunEvent::ExitRequested {
             code: None, api, ..
         } => api.prevent_exit(),
         // The user opened the app again while it was running.
+        #[cfg(not(windows))]
         RunEvent::Reopen {
             has_visible_windows: false,
             ..
         } => windows::show_main(app),
         _ => {}
-    });
+    }
 }
 
-/// The login item passes [`HIDDEN_ARG`], so that starting the Mac opens no
+/// Windows starts a second copy when the user opens the app again. The plugin
+/// ends that copy and calls this in the first one.
+#[cfg(windows)]
+fn on_second_copy(app: &AppHandle, args: Vec<String>, _folder: String) {
+    if !args.iter().any(|arg| arg == HIDDEN_ARG) {
+        windows::show_main(app);
+    }
+}
+
+/// The login item passes [`HIDDEN_ARG`], so that starting the computer opens no
 /// window.
 fn opened_at_login() -> bool {
     env::args().any(|arg| arg == HIDDEN_ARG)

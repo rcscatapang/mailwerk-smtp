@@ -349,6 +349,11 @@ impl Core {
         self.store.settings()
     }
 
+    /// Whether to explain the tray icon. `true` only the first time.
+    pub fn take_tray_hint(&self) -> Result<bool, CoreError> {
+        self.store.take_tray_hint()
+    }
+
     /// Saves the settings and deletes the messages over a lowered limit.
     pub fn update_settings(&self, settings: &Settings) -> Result<(), CoreError> {
         if settings.message_limit == 0 {

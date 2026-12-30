@@ -137,7 +137,7 @@ pub struct Settings {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Appearance {
-    /// Follows macOS.
+    /// Follows the system.
     #[default]
     System,
     Light,
@@ -577,6 +577,16 @@ impl Store {
         }
         tx.commit()?;
         Ok(deleted > 0)
+    }
+
+    /// Records that the hint was shown. `false` when it already was.
+    pub fn take_tray_hint(&self) -> Result<bool, CoreError> {
+        let added = self.conn().execute(
+            "INSERT INTO settings (key, value) VALUES ('tray_hint_shown', 1)
+             ON CONFLICT (key) DO NOTHING",
+            [],
+        )?;
+        Ok(added > 0)
     }
 
     /// `None` until agent access is first turned on.

@@ -1,4 +1,4 @@
-//! The menubar icon and its menu.
+//! The icon in the macOS menubar or the Windows tray, and its menu.
 
 use std::sync::{Mutex, PoisonError};
 
@@ -13,6 +13,12 @@ use tauri::{
 use crate::{
     app_core::{Core, ServerState},
     windows,
+};
+
+const QUIT: &str = if cfg!(windows) {
+    "Exit"
+} else {
+    "Quit Mailwerk"
 };
 
 /// The two lines of the menu that show the current state.
@@ -40,14 +46,12 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             &MenuItem::with_id(app, "open", "Open Mailwerk", true, None::<&str>)?,
             &MenuItem::with_id(app, "open-settings", "Settings…", true, None::<&str>)?,
             &PredefinedMenuItem::separator(app)?,
-            &MenuItem::with_id(app, "quit", "Quit Mailwerk", true, None::<&str>)?,
+            &MenuItem::with_id(app, "quit", QUIT, true, None::<&str>)?,
         ],
     )?;
     app.manage(lines);
 
-    TrayIconBuilder::with_id("main-tray")
-        // A template icon is drawn in one color to match the menubar theme.
-        .icon_templated(Image::from_bytes(include_bytes!("../icons/tray@2x.png"))?)
+    let tray = TrayIconBuilder::with_id("main-tray")
         .tooltip("Mailwerk")
         .menu(&menu)
         .on_menu_event(|app, event| match event.id.as_ref() {
@@ -55,10 +59,33 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             "open-settings" => windows::show_settings(app),
             "quit" => app.exit(0),
             _ => {}
-        })
-        .build(app)?;
+        });
+    // A template icon is drawn in one color to match the menubar theme.
+    #[cfg(not(windows))]
+    let tray = tray.icon_templated(Image::from_bytes(include_bytes!("../icons/tray@2x.png"))?);
+    // The taskbar can be light or dark, so the icon has its own colors.
+    #[cfg(windows)]
+    let tray = tray
+        .icon(Image::from_bytes(include_bytes!("../icons/32x32.png"))?)
+        .show_menu_on_left_click(false)
+        .on_tray_icon_event(open_on_left_click);
+    tray.build(app)?;
     refresh(app);
     Ok(())
+}
+
+#[cfg(windows)]
+fn open_on_left_click(tray: &tauri::tray::TrayIcon, event: tauri::tray::TrayIconEvent) {
+    use tauri::tray::{MouseButton, MouseButtonState, TrayIconEvent};
+
+    if let TrayIconEvent::Click {
+        button: MouseButton::Left,
+        button_state: MouseButtonState::Up,
+        ..
+    } = event
+    {
+        windows::show_main(tray.app_handle());
+    }
 }
 
 /// Shows the current server state and unread count. Returns at once, and reads
@@ -67,7 +94,7 @@ pub fn refresh(app: &AppHandle) {
     let app = app.clone();
     spawn_blocking(move || {
         if let Err(error) = update_lines(&app) {
-            eprintln!("could not update the menubar menu: {error}");
+            eprintln!("could not update the tray menu: {error}");
         }
     });
 }

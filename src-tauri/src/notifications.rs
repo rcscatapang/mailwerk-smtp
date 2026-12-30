@@ -1,4 +1,4 @@
-//! Turns stored messages into macOS notifications and opens the mail that a
+//! Turns stored messages into notifications of the system and opens the mail that a
 //! clicked one is about.
 
 use std::time::Duration;
@@ -80,6 +80,31 @@ fn show(app: &AppHandle, batch: &[MessageSummary]) -> Result<(), Box<dyn std::er
             .extra(MAILBOX_ID, mailbox_id);
     }
     notification.show()?;
+    Ok(())
+}
+
+/// Says once that closing the window does not quit. Windows apps usually do.
+#[cfg(windows)]
+pub fn explain_tray_once(app: &AppHandle) {
+    let app = app.clone();
+    // Off this thread, because a search can hold the database for a while.
+    async_runtime::spawn_blocking(move || {
+        if let Err(error) = show_tray_hint(&app) {
+            eprintln!("could not explain the tray icon: {error}");
+        }
+    });
+}
+
+#[cfg(windows)]
+fn show_tray_hint(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
+    if !app.state::<Core>().take_tray_hint()? {
+        return Ok(());
+    }
+    app.notification()
+        .builder()
+        .title("Mailwerk is still catching mail")
+        .body("To open it or exit, use its icon in the system tray.")
+        .show()?;
     Ok(())
 }
 

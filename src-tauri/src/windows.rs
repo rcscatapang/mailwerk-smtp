@@ -1,8 +1,8 @@
-//! Opens the app's window, and shows the Dock icon while it is open.
+//! Opens the app's window, and shows the Dock icon of macOS while it is open.
 //!
 //! Closing the window only hides it.
 
-use tauri::{ActivationPolicy, AppHandle, Emitter, Manager, Window, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, Window, WindowEvent};
 
 const MAIN: &str = "main";
 
@@ -47,10 +47,18 @@ pub fn on_event(window: &Window, event: &WindowEvent) {
         let _ = window.hide();
         api.prevent_close();
         set_dock_icon(window.app_handle(), false);
+        #[cfg(windows)]
+        crate::notifications::explain_tray_once(window.app_handle());
     }
 }
 
+#[cfg(windows)]
+fn set_dock_icon(_: &AppHandle, _: bool) {}
+
+#[cfg(not(windows))]
 fn set_dock_icon(app: &AppHandle, visible: bool) {
+    use tauri::ActivationPolicy;
+
     let policy = match visible {
         true => ActivationPolicy::Regular,
         false => ActivationPolicy::Accessory,

@@ -2423,7 +2423,14 @@ async fn idle_agent_connections_close_and_free_their_place() {
 }
 
 #[tokio::test]
-async fn only_this_mac_can_connect() {
+async fn explains_the_tray_icon_only_once() {
+    let harness = Harness::start().await;
+    assert!(harness.core.take_tray_hint().unwrap());
+    assert!(!harness.core.take_tray_hint().unwrap());
+}
+
+#[tokio::test]
+async fn only_this_computer_can_connect() {
     let harness = Harness::start().await;
     harness.core.set_agent_access(true).await.unwrap();
 
