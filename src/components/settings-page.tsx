@@ -156,6 +156,7 @@ export function SettingsPage({
         <div className="mx-auto max-w-2xl px-6 pt-3 pb-6">
           {section === "general" && (
             <div className="space-y-6">
+              <SettingsError />
               <SettingGroup>
                 <AppearanceSetting />
                 <ChoiceRow
@@ -253,6 +254,18 @@ function SettingRow({
   );
 }
 
+/** Shown once, because every row reads the same settings. */
+function SettingsError() {
+  const { error } = useSettings();
+  if (!error) return null;
+
+  return (
+    <p role="alert" className="text-sm wrap-anywhere text-destructive">
+      {String(error)}
+    </p>
+  );
+}
+
 function AppearanceSetting() {
   const settings = useSettings();
   const change = useMutation({ mutationFn: updateSettings });
@@ -266,7 +279,7 @@ function AppearanceSetting() {
       onChange={(appearance) =>
         settings.data && change.mutate({ ...settings.data, appearance })
       }
-      error={change.error ?? settings.error}
+      error={change.error}
     />
   );
 }
@@ -468,7 +481,7 @@ function SettingSwitch({ name, label, hint }: SettingSwitchProps) {
       onChange={(value) =>
         settings.data && change.mutate({ ...settings.data, [name]: value })
       }
-      error={change.error ?? settings.error}
+      error={change.error}
     />
   );
 }
