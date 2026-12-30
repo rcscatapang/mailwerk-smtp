@@ -17,6 +17,7 @@ pub mod app_core;
 mod dialogs;
 mod menu;
 mod notifications;
+mod page;
 mod preview;
 mod tray;
 #[cfg(windows)]
@@ -378,6 +379,7 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![
             send_test_email,
+            page::deliver_waiting_event,
             get_settings,
             update_settings,
             get_launch_at_login,
@@ -404,6 +406,7 @@ pub fn run() {
             move_agent_port,
             replace_agent_token
         ])
+        .manage(page::Page::default())
         .menu(menu::create)
         .on_menu_event(menu::on_event)
         .setup(|app| {

@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use tauri::{async_runtime, AppHandle, Emitter, Manager};
+use tauri::{async_runtime, AppHandle, Manager};
 use tauri_plugin_notification::{ActionPerformed, NotificationExt};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
@@ -17,8 +17,6 @@ const BATCH_WINDOW: Duration = Duration::from_secs(2);
 
 /// More mailboxes than this are counted, not named.
 const MAX_NAMED_MAILBOXES: usize = 3;
-
-const SHOW_MAIL_EVENT: &str = "show-mail";
 
 const MESSAGE_ID: &str = "messageId";
 const MAILBOX_ID: &str = "mailboxId";
@@ -171,9 +169,9 @@ fn show_place(app: &AppHandle, ids: Option<(i64, i64)>) {
         Some((message_id, mailbox_id)) => app.state::<Core>().find_place(message_id, mailbox_id),
         None => Ok(Place::default()),
     };
-    let shown = place.map(|place| app.emit(SHOW_MAIL_EVENT, place));
-    if let Err(error) = shown {
-        eprintln!("could not find the mail of a notification: {error}");
+    match place {
+        Ok(place) => windows::show_place(app, &place),
+        Err(error) => eprintln!("could not find the mail of a notification: {error}"),
     }
 }
 

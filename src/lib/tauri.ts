@@ -54,14 +54,24 @@ export function setLaunchAtLogin(enabled: boolean): Promise<boolean> {
   return invoke<boolean>("set_launch_at_login", { enabled });
 }
 
+/** Also gets an event that was sent while the page was loading. */
+async function listenFromStart<T>(
+  event: string,
+  handler: (payload: T) => void,
+): Promise<UnlistenFn> {
+  const unlisten = await listen<T>(event, ({ payload }) => handler(payload));
+  await invoke("deliver_waiting_event", { event });
+  return unlisten;
+}
+
 /** The user chose Settings in a menu. */
 export function onShowSettings(handler: () => void): Promise<UnlistenFn> {
-  return listen("show-settings", handler);
+  return listenFromStart("show-settings", handler);
 }
 
 /** The user chose About Mailwerk in the menu bar. */
 export function onShowAbout(handler: () => void): Promise<UnlistenFn> {
-  return listen("show-about", handler);
+  return listenFromStart("show-about", handler);
 }
 
 export function getAppVersion(): Promise<string> {
@@ -124,7 +134,7 @@ export interface Place {
 export function onShowMail(
   handler: (place: Place) => void,
 ): Promise<UnlistenFn> {
-  return listen<Place>("show-mail", (event) => handler(event.payload));
+  return listenFromStart("show-mail", handler);
 }
 
 export function setMuted(mailboxId: number, muted: boolean): Promise<void> {

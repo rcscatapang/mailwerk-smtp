@@ -2,12 +2,15 @@
 //!
 //! Closing the window only hides it.
 
-use tauri::{AppHandle, Emitter, Manager, Window, WindowEvent};
+use tauri::{AppHandle, Manager, Window, WindowEvent};
+
+use crate::{app_core::Place, page};
 
 pub const MAIN: &str = "main";
 
 const SHOW_SETTINGS_EVENT: &str = "show-settings";
 const SHOW_ABOUT_EVENT: &str = "show-about";
+const SHOW_MAIL_EVENT: &str = "show-mail";
 
 /// The Dock icon comes first, because macOS does not focus the windows of an
 /// app without one.
@@ -23,18 +26,19 @@ pub fn show_main(app: &AppHandle) {
 
 /// Settings is a page of the main window.
 pub fn show_settings(app: &AppHandle) {
-    if let Err(error) = app.emit(SHOW_SETTINGS_EVENT, ()) {
-        eprintln!("could not open Settings: {error}");
-    }
+    page::send(app, SHOW_SETTINGS_EVENT, ());
     show_main(app);
 }
 
 /// About is a dialog in the main window.
 pub fn show_about(app: &AppHandle) {
-    if let Err(error) = app.emit(SHOW_ABOUT_EVENT, ()) {
-        eprintln!("could not open About: {error}");
-    }
+    page::send(app, SHOW_ABOUT_EVENT, ());
     show_main(app);
+}
+
+/// Selects the mail in the main window, and does not open the window.
+pub fn show_place(app: &AppHandle, place: &Place) {
+    page::send(app, SHOW_MAIL_EVENT, place);
 }
 
 pub fn is_main_focused(app: &AppHandle) -> bool {
