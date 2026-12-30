@@ -88,11 +88,14 @@ fn show(app: &AppHandle, batch: &[MessageSummary]) -> Result<(), Box<dyn std::er
 pub fn explain_tray_once(app: &AppHandle) {
     let app = app.clone();
     // Off this thread, because a search can hold the database for a while.
-    async_runtime::spawn_blocking(move || {
-        if let Err(error) = show_tray_hint(&app) {
-            eprintln!("could not explain the tray icon: {error}");
-        }
-    });
+    async_runtime::spawn_blocking(move || explain_tray(&app));
+}
+
+#[cfg(windows)]
+fn explain_tray(app: &AppHandle) {
+    if let Err(error) = show_tray_hint(app) {
+        eprintln!("could not explain the tray icon: {error}");
+    }
 }
 
 #[cfg(windows)]

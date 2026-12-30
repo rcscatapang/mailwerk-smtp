@@ -92,14 +92,16 @@ fn open_on_left_click(tray: &tauri::tray::TrayIcon, event: tauri::tray::TrayIcon
 /// the database on another thread, because a search can hold it for a while.
 pub fn refresh(app: &AppHandle) {
     let app = app.clone();
-    spawn_blocking(move || {
-        if let Err(error) = update_lines(&app) {
-            eprintln!("could not update the tray menu: {error}");
-        }
-    });
+    spawn_blocking(move || update_lines(&app));
 }
 
-fn update_lines(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
+fn update_lines(app: &AppHandle) {
+    if let Err(error) = write_lines(app) {
+        eprintln!("could not update the tray menu: {error}");
+    }
+}
+
+fn write_lines(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     // Mail can arrive while the app is still starting. `create` refreshes
     // again once both exist.
     let (Some(core), Some(lines)) = (app.try_state::<Core>(), app.try_state::<StateLines>()) else {
