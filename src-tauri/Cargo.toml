@@ -1,7 +1,7 @@
 [package]
 name = "mailwerk"
 version = "0.1.0"
-description = "macOS menubar app that catches email from local development"
+description = "Catches email from local development"
 authors = ["Ryan Catapang"]
 license = "MIT"
 repository = "https://github.com/rcscatapang/mailwerk-smtp"

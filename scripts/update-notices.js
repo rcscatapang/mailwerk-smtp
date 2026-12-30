@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const OUTPUT = join(ROOT, "THIRD-PARTY-NOTICES.txt");
 const CLIENT_SUPPORT = join(ROOT, "src-tauri/src/app_core/client_support.json");
-const TARGET = "aarch64-apple-darwin";
+const TARGETS = ["aarch64-apple-darwin", "x86_64-pc-windows-msvc"];
 
 const LICENSE_FILE = /^(licen[cs]e|copying|notice|unlicense)/i;
 const RULE = "=".repeat(80);
@@ -20,13 +20,13 @@ function run(command, args) {
 }
 
 /** The crates that are compiled into the app, without build and test tools. */
-function crates() {
+function crates(target) {
   const { packages, resolve } = JSON.parse(
     run("cargo", [
       "metadata",
       "--format-version=1",
       "--locked",
-      `--filter-platform=${TARGET}`,
+      `--filter-platform=${target}`,
       "--manifest-path=src-tauri/Cargo.toml",
     ]),
   );
@@ -95,7 +95,10 @@ function licenseText(item) {
   );
 }
 
-const packages = [...crates(), ...npmPackages()].map((item) => ({
+const cratesByFolder = new Map(
+  TARGETS.flatMap(crates).map((crate) => [crate.folder, crate]),
+);
+const packages = [...cratesByFolder.values(), ...npmPackages()].map((item) => ({
   ...item,
   text: licenseText(item),
 }));
